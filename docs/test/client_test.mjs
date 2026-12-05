@@ -342,6 +342,18 @@ const packet = { cmd: "PrintJSON", data: [{ text: "one line, one packet" }] };
   check("the custom sort order spells its label", /\blable\b/.test(ui), false);
 }
 
+// -- the rules panel ---------------------------------------------------------
+// It opens by default for a first "Just play", and described only the dig --
+// while free play plays the printed rule, where a discarded Skip costs
+// somebody a turn.
+{
+  const { readFileSync } = await import("node:fs");
+  const page = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const skip = page.slice(page.indexOf("<b>A Skip</b>"), page.indexOf("Runs do not wrap"));
+  check("the rules panel says what a Skip does in free play", /misses/.test(skip), true);
+  check("and in a seed that digs", /top\s+three/.test(skip), true);
+}
+
 // -- what was on the table when the round ended ------------------------------
 // The seat panels show this until the next round starts, and the round ends
 // the instant somebody goes out -- which is exactly when you want to read it.
