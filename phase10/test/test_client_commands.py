@@ -267,3 +267,46 @@ class TestMovesThatEndTheRound(unittest.TestCase):
         self.assertIs(hand.state, HandState.WENT_OUT)
         self.assertEqual(ctx.settled, [hand])
         self.assertTrue(ctx.session.game.rounds[0].went_out)
+
+
+class TestDenyCommand(unittest.TestCase):
+    def thrown(self):
+        """A deny-mode hand that has just discarded a Skip at a full table."""
+        session = Phase10Session.from_slot_data(
+            {"goal": 0, "starting_draws": 6, "checks_per_phase": 4,
+             "opponents": 3, "skip_mode": "deny"},
+            random.Random(11),
+        )
+        session.set_items([PHASE_UNLOCK.format(1), SKIP_CARD])
+        ctx = FakeContext(session)
+        cp = RecordingProcessor(ctx)
+        cp("/play 1")
+        hand = session.hand
+        cp("/draw")
+        skip = next(i for i, c in enumerate(hand.hand) if c.is_skip)
+        cp(f"/discard {skip}")
+        return ctx, cp, hand
+
+    def test_a_thrown_skip_asks_who_misses_a_turn(self) -> None:
+        ctx, cp, hand = self.thrown()
+        self.assertTrue(hand.deny_pending)
+        self.assertTrue(any("/deny" in line for line in cp.lines))
+
+    def test_deny_names_the_seat_and_frees_the_hand(self) -> None:
+        # Nothing in the client could aim the Skip, so every later draw and
+        # discard was refused and the round could never end.
+        ctx, cp, hand = self.thrown()
+        target = hand.pending_deny[1]
+        cp("/deny 2")
+        self.assertFalse(hand.deny_pending)
+        denied = [e.detail.get("seat") for e in hand.events if e.kind == "skip_denied"]
+        self.assertEqual(denied, [target.name])
+        self.assertTrue(any(f"{target.name} will miss a turn" in line for line in cp.lines))
+        cp("/draw")
+        self.assertTrue(hand.drew_this_turn or hand.state is not HandState.IN_PROGRESS)
+
+    def test_deny_out_of_range_is_refused(self) -> None:
+        ctx, cp, hand = self.thrown()
+        for bad in ("0", "-1", "9", "x"):
+            cp(f"/deny {bad}")
+            self.assertTrue(hand.deny_pending, bad)

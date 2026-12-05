@@ -91,6 +91,7 @@ plays through commands in the client console:
     /hit <n>    play a card onto a group already on the table
     /skip       spend a Skip to see the top three of the pile
     /take <i>   keep one of the revealed cards
+    /deny <n>   after discarding a Skip in deny mode, pick who misses a turn
     /lay        lay your phase down
     /mulligan   throw back a dead opening hand
     /store      what the store sells and what you can afford

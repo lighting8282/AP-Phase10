@@ -194,8 +194,14 @@ class Phase10CommandProcessor(ClientCommandProcessor):
                 for s in seats
             )
             self.output(f"table: {racing}    -- /table for detail")
-        if hand.skips_in_hand:
-            what = ("/skip denies the next player a turn"
+        if hand.deny_pending:
+            self.output("Your Skip is down. Who misses their turn? /deny <n>")
+            for index, seat in enumerate(hand.pending_deny, 1):
+                doing = (f"down, {len(seat.hand)} left to shed" if seat.laid_down
+                         else f"building, {len(seat.hand)} cards")
+                self.output(f"  [{index}] {seat.name} - {doing}")
+        elif hand.skips_in_hand:
+            what = ("discard one, then /deny picks who misses a turn"
                     if hand.config.skip_mode == "deny" else "/skip digs for free")
             self.output(f"{hand.skips_in_hand} Skip(s) in hand -- {what}")
         if not hand.laid and hand.can_lay_down():
@@ -258,6 +264,30 @@ class Phase10CommandProcessor(ClientCommandProcessor):
         shown = "  ".join(f"[{i}]{c}" for i, c in enumerate(options))
         self.output(f"top of the pile: {shown}")
         self.output("Keep one with /take <i>; the rest go to the bottom.")
+
+    def _cmd_deny(self, choice: str = "") -> None:
+        """Say who misses a turn, after discarding a Skip. Usage: /deny 2
+
+        In deny mode a discarded Skip holds the turn open until you name a
+        seat. Without this command nothing in this client could name one, so
+        the hand refused every draw and discard and could not be finished.
+        """
+        hand = self._require_hand()
+        if hand is None:
+            return
+        if not hand.deny_pending:
+            self.output("No Skip to aim. Discard a Skip first.")
+            return
+        try:
+            number = int(choice)
+            if number < 1:
+                raise IndexError
+            target = hand.deny_seat(number - 1)
+        except (ValueError, IndexError):
+            self.output(f"Pick a seat from 1 to {len(hand.pending_deny)}.")
+            return
+        self.output(f"{target.name} will miss a turn.")
+        self._after_move(hand)
 
     def _cmd_take(self, index: str) -> None:
         """Keep one of the cards a Skip revealed. Usage: /take 1"""
