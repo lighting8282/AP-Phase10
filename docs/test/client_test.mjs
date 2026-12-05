@@ -332,6 +332,16 @@ const packet = { cmd: "PrintJSON", data: [{ text: "one line, one packet" }] };
     [...app.session.unlockedPhases], unlocked);
 }
 
+// -- the sort button's label -------------------------------------------------
+// ui.js is DOM-bound and has no harness here, so this reads the source: a
+// misspelt key in the custom-order branch made the button read "Sort:
+// undefined" after any drag.
+{
+  const { readFileSync } = await import("node:fs");
+  const ui = readFileSync(new URL("../src/ui.js", import.meta.url), "utf8");
+  check("the custom sort order spells its label", /\blable\b/.test(ui), false);
+}
+
 // -- what was on the table when the round ended ------------------------------
 // The seat panels show this until the next round starts, and the round ends
 // the instant somebody goes out -- which is exactly when you want to read it.
