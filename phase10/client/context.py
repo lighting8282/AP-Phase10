@@ -475,6 +475,9 @@ class Phase10CommandProcessor(ClientCommandProcessor):
             self.output(refusal)
             return
         session.use_mulligan()
+        # Saved now, not at the next settle: a reconnect before then would
+        # restore the Mulligan as unspent.
+        self.ctx.save_pending = True
         self.output(f"Mulligan spent -- fresh hand. {session.mulligans_left} left.")
         self._cmd_hand()
 

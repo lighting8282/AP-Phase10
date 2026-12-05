@@ -39,6 +39,7 @@ class FakeContext:
         self.rng = random.Random(11)
         self.settled: list = []
         self.lines: list[str] = []
+        self.save_pending = False
 
     def report_table(self) -> None:
         """Read out the seats' turns, as the real context does. Without this
@@ -371,3 +372,19 @@ class TestPhaseRange(unittest.TestCase):
         refusals = [line for line in cp.lines if "phase number" in line]
         self.assertEqual(len(refusals), 2)
         self.assertTrue(all(f"1 to {PHASE_COUNT}" in line for line in refusals))
+
+
+class TestMulliganCommand(unittest.TestCase):
+    def test_a_spent_mulligan_is_saved_at_once(self) -> None:
+        # Spending one never asked for a save, so a reconnect before the hand
+        # settled restored the Mulligan as unspent.
+        from ..data import MULLIGAN
+        session = Phase10Session.from_slot_data(
+            {"goal": 0, "starting_draws": 6, "checks_per_phase": 4}, random.Random(11))
+        session.set_items([PHASE_UNLOCK.format(1), MULLIGAN])
+        ctx = FakeContext(session)
+        cp = RecordingProcessor(ctx)
+        cp("/play 1")
+        cp("/mulligan")
+        self.assertEqual(session.mulligans_used, 1)
+        self.assertTrue(ctx.save_pending)
