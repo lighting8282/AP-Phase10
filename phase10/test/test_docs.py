@@ -32,7 +32,10 @@ class TestSetupGuide(unittest.TestCase):
 
     def test_names_only_options_that_exist(self) -> None:
         # It described an "Include Skips" option that the world never had.
-        from ..options import Phase10Options  # needs Archipelago
+        try:
+            from ..options import Phase10Options
+        except ModuleNotFoundError:
+            self.skipTest("the options need an Archipelago checkout")
         import typing
         names = {option.display_name for option in
                  typing.get_type_hints(Phase10Options).values()
