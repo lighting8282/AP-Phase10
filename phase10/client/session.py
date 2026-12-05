@@ -633,6 +633,8 @@ class Phase10Session:
             return "Finish the dig first."
         if hand.skips_played:
             return "A Mulligan only works before you play a Skip."
+        if hand.bought_cards:
+            return "A Mulligan only works before you buy a card."
         return None
 
     def use_mulligan(self) -> PhaseHand:

@@ -753,6 +753,18 @@ class TestStore(unittest.TestCase):
         s.start_hand(1)
         return s
 
+    def test_a_mulligan_is_refused_once_a_card_is_bought(self) -> None:
+        # The redeal replaced the hand, so the bought Wild and its points went
+        # with it while bought_cards still counted it.
+        s = self.buying()
+        s.items[MULLIGAN] = 1
+        self.assertIsNone(s.can_mulligan())
+        s.buy_buff(BUFF_WILD)
+        self.assertIn("buy a card", s.can_mulligan() or "")
+        with self.assertRaises(RuntimeError):
+            s.hand.redeal()
+        self.assertEqual(sum(c.is_wild for c in s.hand.hand) >= 1, True)
+
     def test_a_one_use_card_lands_in_your_hand(self) -> None:
         s = self.buying()
         held = len(s.hand.hand)

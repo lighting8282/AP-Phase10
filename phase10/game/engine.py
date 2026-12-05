@@ -347,6 +347,11 @@ class PhaseHand:
             raise RuntimeError("finish the dig first")
         if self.skips_played:
             raise RuntimeError("a Mulligan only works before you play a Skip")
+        # The deal replaces the hand outright, so a card bought into it would
+        # go with it -- points spent, card gone, and bought_cards left counting
+        # a card the hand no longer holds.
+        if self.bought_cards:
+            raise RuntimeError("a Mulligan only works before you buy a card")
         self._deal()
         self._emit("redeal", hand=len(self.hand))
 

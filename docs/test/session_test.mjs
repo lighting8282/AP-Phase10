@@ -496,6 +496,18 @@ fixtures.sequences.forEach((script, index) => {
   check("and the engine counted it", bought.hand.boughtCards, 1);
   check("and it cost no draw", bought.hand.drawsUsed, 0);
 
+  // A Mulligan redeals the hand outright, so the card bought into it -- and
+  // the points it cost -- went with it.
+  const mull = buying();
+  mull.items.set(MULLIGAN, 1);
+  check("a Mulligan is open before buying", mull.canMulligan(), null);
+  mull.buyBuff(BUFF_WILD);
+  check("and refused once a card is bought",
+    mull.canMulligan(), "A Mulligan only works before you buy a card.");
+  let redealt = true;
+  try { mull.hand.redeal(); } catch { redealt = false; }
+  check("the engine refuses the redeal too", redealt, false);
+
   // Every point the ladder does not need, not just the buff budget: the slack
   // is spendable too, and deliberately. It existed so the last slot was not
   // hostage to where the final point landed, and the reservation now does that

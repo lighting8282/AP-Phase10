@@ -21,10 +21,10 @@ import {
   isWild,
   numberCard,
   COLORS,
-} from "./cards.js?v=d81c8d25";
+} from "./cards.js?v=765e1781";
 import {
   GROUP, PHASES, phaseCardCount, solveLayOptions, solveMelds, solvePhase,
-} from "./phases.js?v=d81c8d25";
+} from "./phases.js?v=765e1781";
 
 /** How deep into the stock a played Skip lets you look. */
 export const SKIP_DIG_DEPTH = 3;
@@ -401,6 +401,10 @@ export class PhaseHand {
     }
     if (this.digPending) throw new Error("finish the dig first");
     if (this.skipsPlayed) throw new Error("a Mulligan only works before you play a Skip");
+    // The deal replaces the hand outright, so a card bought into it would go
+    // with it -- points spent, card gone, and boughtCards left counting a card
+    // the hand no longer holds.
+    if (this.boughtCards) throw new Error("a Mulligan only works before you buy a card");
     // A Mulligan redeals the whole table, so any turn still owed is owed by a
     // seat that no longer holds the hand it was owed on.
     this.pendingSeats = [];
