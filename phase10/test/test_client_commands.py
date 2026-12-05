@@ -349,3 +349,15 @@ class TestPositions(unittest.TestCase):
         before = list(hand.hand)
         cp("/discard -1")
         self.assertEqual(hand.hand, before)
+
+
+class TestPhaseRange(unittest.TestCase):
+    def test_a_bad_phase_names_the_real_range(self) -> None:
+        # The world ships twenty phases; the message said ten.
+        from ..data import PHASE_COUNT
+        ctx, cp = make()
+        cp("/play 99")
+        cp("/grind 99")
+        refusals = [line for line in cp.lines if "phase number" in line]
+        self.assertEqual(len(refusals), 2)
+        self.assertTrue(all(f"1 to {PHASE_COUNT}" in line for line in refusals))

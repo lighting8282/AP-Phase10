@@ -147,7 +147,7 @@ class Phase10CommandProcessor(ClientCommandProcessor):
             if number not in PHASES:
                 raise ValueError
         except ValueError:
-            self.output("Give a phase number from 1 to 10.")
+            self.output(f"Give a phase number from 1 to {PHASE_COUNT}.")
             return
         try:
             self.ctx.session.start_hand(number)
@@ -547,7 +547,7 @@ class Phase10CommandProcessor(ClientCommandProcessor):
             self.output("Usage: /grind <phase> [rounds]")
             return
         if number not in PHASES:
-            self.output("Give a phase number from 1 to 10.")
+            self.output(f"Give a phase number from 1 to {PHASE_COUNT}.")
             return
         rounds = max(1, min(rounds, 50))
 
