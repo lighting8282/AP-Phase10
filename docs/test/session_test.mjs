@@ -813,6 +813,26 @@ fixtures.sequences.forEach((script, index) => {
   check("an unknown word does too", table({ opponent_phase: "x" }).opponentPhase, "own");
 }
 
+// -- a won race survives a reload ---------------------------------------------
+// A finished seat is saved one past the last phase. At a ten-phase cap that is
+// 11 and loaded fine; at twenty it is 21, which the loader refused, so every
+// seat went back to phase 1 and a run a seat had won reopened.
+{
+  const race = () => session(
+    { goal: 0, starting_draws: 0, checks_per_phase: 0, race_to_end: true, opponents: 3 },
+    [],
+  );
+  const won = race();
+  won.opponentPhases[0] = PHASE_COUNT + 1;
+  won._opponentScores = [50, 300, 300];
+  check("a seat past the last phase ends the race", won.runOver, true);
+  const back = race();
+  check("the finished race loads",
+    back.loadPayload(JSON.parse(JSON.stringify(won.toPayload()))), true);
+  check("with the finished seat still finished", back.opponentPhases[0], PHASE_COUNT + 1);
+  check("and the run still over", back.runOver, true);
+}
+
 for (const line of failures) console.log(`  FAIL ${line}`);
 console.log(`\n${passed} passed, ${failures.length} failed`);
 process.exit(failures.length ? 1 : 0);

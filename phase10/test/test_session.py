@@ -1016,6 +1016,23 @@ class TestRunEnds(unittest.TestCase):
         # Cy scored least of all but never finished, so it does not win.
         self.assertFalse(s.seat_finished(2))
 
+    def test_a_won_twenty_phase_race_survives_a_reload(self) -> None:
+        """A finished seat is saved one past the last phase, and has to load.
+
+        At a ten-phase cap that marker is 11 and loaded fine; at twenty it is
+        21, which the loader refused, so the run reopened at phase 1.
+        """
+        s = self.free()
+        s.phase_cap = PHASE_COUNT
+        s.opponent_phases[0] = PHASE_COUNT + 1
+        s._opponent_scores = [50, 300, 300]
+        self.assertTrue(s.run_over)
+        back = self.free()
+        back.phase_cap = PHASE_COUNT
+        self.assertTrue(back.load_payload(s.to_payload()))
+        self.assertEqual(back.opponent_phases[0], PHASE_COUNT + 1)
+        self.assertTrue(back.run_over)
+
     def test_seats_stop_one_past_the_cap(self) -> None:
         """Not a phase anybody plays: it is where 'finished' is recorded."""
         s = self.free()

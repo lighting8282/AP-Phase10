@@ -13,9 +13,9 @@
 // near turn five. So the race resolves before a large budget can matter -- see
 // the Python module for the numbers and what was done about them.
 
-import { cardToString, handScore, isSkip, points } from "./cards.js?v=227172fb";
-import { cardsShort, removeCard } from "./engine.js?v=227172fb";
-import { PHASES, describeMeldCards, solveMelds } from "./phases.js?v=227172fb";
+import { cardToString, handScore, isSkip, points } from "./cards.js?v=d81c8d25";
+import { cardsShort, removeCard } from "./engine.js?v=d81c8d25";
+import { PHASES, describeMeldCards, solveMelds } from "./phases.js?v=d81c8d25";
 
 /**
  * How well a seat plays. 1.0 / 0.0 is the greedy autoplayer exactly.
