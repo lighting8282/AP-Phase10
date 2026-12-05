@@ -614,6 +614,19 @@ class Phase10Context(CommonContext):
         self.rivals: dict[int, tuple[str, dict | None]] = {}
 
     @property
+    def logged_in(self) -> bool:
+        """Whether the room will act on what this client sends.
+
+        An open socket is not enough: after a reconnect it is open before the
+        room has said Connected, and the server silently drops LocationChecks,
+        Get and Set from a client that has not logged in. Sending queued checks
+        into that gap lost them for good, and a queued death raised on the
+        empty slot and killed this loop.
+        """
+        return bool(self.server and not self.server.socket.closed
+                    and self.slot is not None)
+
+    @property
     def save_key(self) -> str:
         """Data Storage key for this slot's scorecard."""
         return f"phase10_game_{self.team}_{self.slot}"
@@ -804,7 +817,7 @@ class Phase10Context(CommonContext):
 
     async def phase10_loop(self) -> None:
         while not self.exit_event.is_set():
-            connected = self.server and not self.server.socket.closed
+            connected = self.logged_in
 
             if connected and self.tags_pending:
                 self.tags_pending = False
@@ -840,10 +853,10 @@ class Phase10Context(CommonContext):
                     ],
                 }])
 
-            if self.pending_locations and self.server and not self.server.socket.closed:
+            if connected and self.pending_locations:
                 queued, self.pending_locations = self.pending_locations, []
                 await self.check_locations(queued)
-            if self.session.goal_met and not self.goal_sent and self.server:
+            if connected and self.session.goal_met and not self.goal_sent:
                 await self.send_msgs(
                     [{"cmd": "StatusUpdate", "status": ClientStatus.CLIENT_GOAL}]
                 )
