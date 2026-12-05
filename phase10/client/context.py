@@ -556,7 +556,7 @@ class Phase10CommandProcessor(ClientCommandProcessor):
             self.output("Finish the current round first.")
             return
 
-        won = 0
+        won = played = 0
         for _ in range(rounds):
             refusal = session.can_play(number)
             if refusal:
@@ -565,10 +565,13 @@ class Phase10CommandProcessor(ClientCommandProcessor):
             hand = session.start_hand(number)
             play_out(hand)
             self.ctx.settle(hand, quiet=True)
+            played += 1
             if session.last_result and session.last_result.cleared:
                 won += 1
 
-        self.output(f"Played {min(rounds, session.game.round_number - 1)} round(s), won {won}.")
+        # Counted, not read off the round number: that includes every round
+        # played before this grind, so a grind stopped early overstated itself.
+        self.output(f"Played {played} round(s), won {won}.")
         self._cmd_score()
 
     def _cmd_score(self) -> None:

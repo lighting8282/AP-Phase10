@@ -139,6 +139,16 @@ class TestPlayCommands(unittest.TestCase):
         cp("/grind 1 3")
         self.assertTrue(any("Finish the current round first" in line for line in cp.lines))
 
+    def test_grind_reports_only_its_own_rounds(self) -> None:
+        # The count was the game's round number, so after earlier rounds a
+        # grind that stopped early said it played more than it did.
+        ctx, cp = make()
+        cp("/grind 1 4")
+        cp.lines.clear()
+        ctx.session.locked_phase = 2  # Phase Lock: phase 1 is refused at once
+        cp("/grind 1 3")
+        self.assertTrue(any("Played 0 round(s)" in line for line in cp.lines), cp.lines)
+
     def test_grind_stops_on_a_locked_phase(self) -> None:
         ctx, cp = make()
         cp("/grind 7 3")
