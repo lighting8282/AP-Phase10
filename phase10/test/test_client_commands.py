@@ -27,6 +27,7 @@ ModuleUpdate.update_ran = True
 from ..client.context import Phase10CommandProcessor
 from ..client.session import Phase10Session
 from ..data import PHASE_UNLOCK, SKIP_CARD
+from ..game.cards import Color, number_card
 from ..game.engine import HandState
 
 
@@ -213,3 +214,56 @@ class TestSortCommand(unittest.TestCase):
         ctx, cp = make()
         cp("/sort")
         self.assertTrue(any("No hand" in line for line in cp.lines))
+
+
+def laid_with_cards_left(starting_draws: int = 6):
+    """Solo phase 1 laid down from a known hand, with two cards still held."""
+    session = Phase10Session.from_slot_data(
+        {"goal": 0, "starting_draws": starting_draws, "checks_per_phase": 4,
+         "opponents": 0},
+        random.Random(11),
+    )
+    session.set_items([PHASE_UNLOCK.format(1)])
+    ctx = FakeContext(session)
+    cp = RecordingProcessor(ctx)
+    cp("/play 1")
+    hand = session.hand
+    hand.hand[:] = [number_card(r, c) for r in (7, 5)
+                    for c in (Color.RED, Color.BLUE, Color.GREEN)]
+    hand.hand += [number_card(1, Color.YELLOW), number_card(12, Color.YELLOW)]
+    options = hand.lay_down_options()
+    cp("/lay" if len(options) == 1 else "/lay 1")
+    return ctx, cp, hand
+
+
+class TestMovesThatEndTheRound(unittest.TestCase):
+    def test_laying_down_with_cards_left_does_not_settle(self) -> None:
+        ctx, cp, hand = laid_with_cards_left()
+        self.assertTrue(hand.laid)
+        self.assertIs(hand.state, HandState.IN_PROGRESS)
+        self.assertEqual(ctx.settled, [])
+        self.assertEqual(ctx.session.game.rounds, [])
+
+    def test_a_round_that_ends_cleared_after_a_discard_is_settled(self) -> None:
+        # Laid down, then play on until the draw budget runs out. That ends the
+        # round PHASE_LAID on a discard, which used to be left unsettled.
+        ctx, cp, hand = laid_with_cards_left(starting_draws=2)
+        for _ in range(10):
+            if hand.state is not HandState.IN_PROGRESS:
+                break
+            cp("/draw")
+            cp("/discard 0")
+        self.assertIsNot(hand.state, HandState.IN_PROGRESS)
+        self.assertEqual(ctx.settled, [hand])
+        self.assertEqual(len(ctx.session.game.rounds), 1)
+        self.assertTrue(ctx.session.game.rounds[0].cleared)
+
+    def test_going_out_by_discarding_the_last_card_is_settled(self) -> None:
+        ctx, cp, hand = laid_with_cards_left()
+        cp("/draw")
+        # Keep only one card, so the discard sheds the last of the hand.
+        hand.hand[:] = hand.hand[:1]
+        cp("/discard 0")
+        self.assertIs(hand.state, HandState.WENT_OUT)
+        self.assertEqual(ctx.settled, [hand])
+        self.assertTrue(ctx.session.game.rounds[0].went_out)

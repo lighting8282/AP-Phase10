@@ -55,6 +55,21 @@ class Phase10CommandProcessor(ClientCommandProcessor):
         self.ctx.report_table()
         self._cmd_hand()
 
+    def _after_move(self, hand) -> None:
+        """Settle the hand if the move just ended it, else hand the turn on.
+
+        Any move can end the round -- throwing or laying your last card, the
+        draw budget running out behind a discard, a seat going out while you
+        waited -- and an ended round has to be settled to be recorded. Testing
+        for FAILED alone left a round that ended cleared on the game with no
+        result, no checks and no save. The browser settles on anything but
+        in-progress, and so does this.
+        """
+        if hand.state is HandState.IN_PROGRESS:
+            self._after_acting()
+        else:
+            self.ctx.settle(hand)
+
     def _require_hand(self):
         hand = self.ctx.session.hand
         if hand is None or hand.state is not HandState.IN_PROGRESS:
@@ -217,10 +232,7 @@ class Phase10CommandProcessor(ClientCommandProcessor):
             self.output(str(e))
             return
         self.output(f"discarded {card}")
-        if hand.state is HandState.FAILED:
-            self.ctx.settle(hand)
-        else:
-            self._after_acting()
+        self._after_move(hand)
 
     def _cmd_skip(self) -> None:
         """Play a Skip.
@@ -259,10 +271,7 @@ class Phase10CommandProcessor(ClientCommandProcessor):
             self.output(str(e) if isinstance(e, IndexError) else "Give a number.")
             return
         self.output(f"kept {card}")
-        if hand.state is HandState.FAILED:
-            self.ctx.settle(hand)
-        else:
-            self._after_acting()
+        self._after_move(hand)
 
     def _cmd_hit(self, target: str = "") -> None:
         """Play a card onto a group on the table. Usage: /hit 2
@@ -464,7 +473,10 @@ class Phase10CommandProcessor(ClientCommandProcessor):
             return
         for i, group in enumerate(layout, 1):
             self.output(render_group(i, group))
-        self.ctx.settle(hand)
+        # Laying down only ends the round when it empties your hand. Settling
+        # an unfinished one tallied every seat's hand mid-round, moved the
+        # seats up a phase, and then raised "round is still in progress".
+        self._after_move(hand)
 
     def _cmd_auto(self) -> None:
         """Play the current hand out with the built-in greedy player."""
