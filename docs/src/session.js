@@ -21,11 +21,11 @@ import {
   STORE_ALL_AT_ONCE, STORE_ALWAYS_OPEN, STORE_GATINGS, STORE_LADDER, PRICE_PROGRESSION,
   DEFAULT_SCORE_THRESHOLD, MAX_SCORE_THRESHOLD, MIN_SCORE_THRESHOLD,
   OPPONENT_PHASE_MATCH, OPPONENT_PHASE_OWN, OPPONENT_PHASES, 
-} from "./data.js?v=765e1781";
-import { SKIP, STOCK_WILDS, WILD } from "./cards.js?v=765e1781";
-import { HAND_STATE, Table, gameConfig } from "./engine.js?v=765e1781";
-import { NAMES as OPPONENT_NAMES, SKILLS, buildOpponents } from "./opponents.js?v=765e1781";
-import { Phase10Game, SAVE_VERSION, roundCleared } from "./game.js?v=765e1781";
+} from "./data.js?v=3c4ed2ae";
+import { SKIP, STOCK_WILDS, WILD } from "./cards.js?v=3c4ed2ae";
+import { HAND_STATE, Table, gameConfig } from "./engine.js?v=3c4ed2ae";
+import { NAMES as OPPONENT_NAMES, SKILLS, buildOpponents } from "./opponents.js?v=3c4ed2ae";
+import { Phase10Game, SAVE_VERSION, roundCleared } from "./game.js?v=3c4ed2ae";
 
 
 export const LEAN_DEAL_PENALTY = 2;

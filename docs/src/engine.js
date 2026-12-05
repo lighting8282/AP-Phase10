@@ -21,10 +21,10 @@ import {
   isWild,
   numberCard,
   COLORS,
-} from "./cards.js?v=765e1781";
+} from "./cards.js?v=3c4ed2ae";
 import {
   GROUP, PHASES, phaseCardCount, solveLayOptions, solveMelds, solvePhase,
-} from "./phases.js?v=765e1781";
+} from "./phases.js?v=3c4ed2ae";
 
 /** How deep into the stock a played Skip lets you look. */
 export const SKIP_DIG_DEPTH = 3;
@@ -522,6 +522,9 @@ export class PhaseHand {
     if (this.state !== HAND_STATE.IN_PROGRESS) throw new Error(`hand is ${this.state}`);
     if (this.drewThisTurn) throw new Error("already drew this turn; discard first");
     if (this.denyPending) throw new Error("say who misses their turn first");
+    // A dig is the turn's draw: keeping a dug card ends the turn. Drawing on
+    // top of it kept a card for free and grew the hand by one.
+    if (this.digPending) throw new Error("keep one of the dug cards first");
 
     let card;
     if (fromDiscard) {
