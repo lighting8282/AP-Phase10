@@ -631,6 +631,18 @@ class Phase10Context(CommonContext):
         """Data Storage key for this slot's scorecard."""
         return f"phase10_game_{self.team}_{self.slot}"
 
+    def reset_server_state(self) -> None:
+        """Forget the last room, including that its goal was reached.
+
+        CommonClient sends CLIENT_GOAL on every Connected while
+        `finished_game` is set, and never clears it -- so after a goal, a
+        /connect to another slot reported that slot complete on arrival. A
+        reconnect to the same slot loses nothing: the loop re-sends the goal
+        once the restored scorecard says it is met.
+        """
+        super().reset_server_state()
+        self.finished_game = False
+
     async def server_auth(self, password_requested: bool = False) -> None:
         if password_requested and not self.password:
             await super().server_auth(password_requested)
@@ -645,7 +657,10 @@ class Phase10Context(CommonContext):
             self.goal_sent = False
             self.restore_state = "needed"
             self.save_pending = False
-            self.tags_pending = self.session.death_link
+            # Always, not only when this slot has DeathLink on: the tag
+            # outlives the connection, so a slot without it has to take it
+            # off again or it is sent the last slot's deaths.
+            self.tags_pending = True
             self.sync_items()
             self.scout_store()
             self.watch_rivals()
@@ -755,6 +770,11 @@ class Phase10Context(CommonContext):
 
     def on_deathlink(self, data: dict[str, Any]) -> None:
         super().on_deathlink(data)
+        # The browser has the same guard. The tag is what asks for deaths,
+        # but it can lag a slot switch, and a slot with DeathLink off must
+        # never lose a hand to one.
+        if not self.session.death_link:
+            return
         hand = self.session.kill_hand()
         if hand is None:
             logger.info("DeathLink: no hand in progress, so nothing to lose.")

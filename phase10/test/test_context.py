@@ -80,3 +80,33 @@ class TestSendingWaitsForTheLogin(unittest.IsolatedAsyncioTestCase):
         await one_pass(ctx)
         self.assertIn({"cmd": "LocationChecks", "locations": [101]}, ctx.sent)
         self.assertEqual(ctx.pending_locations, [])
+
+
+class TestNothingCarriesToTheNextSlot(unittest.IsolatedAsyncioTestCase):
+    async def test_a_goal_is_forgotten_with_the_room(self) -> None:
+        # CommonClient sends CLIENT_GOAL on Connected while finished_game is
+        # set, so the next slot connected to was marked complete on arrival.
+        ctx = context()
+        ctx.finished_game = True
+        ctx.reset_server_state()
+        self.assertFalse(ctx.finished_game)
+
+    async def test_a_slot_without_deathlink_drops_the_tag(self) -> None:
+        ctx = context()
+        ctx.tags.add("DeathLink")
+        ctx.slot, ctx.team = 2, 0
+        ctx.on_package("Connected", {"slot_data": {"goal": 0, "death_link": False}})
+        self.assertTrue(ctx.tags_pending)
+        ctx.server = OpenServer()
+        await one_pass(ctx)
+        self.assertNotIn("DeathLink", ctx.tags)
+
+    async def test_a_death_cannot_take_a_hand_on_a_slot_without_deathlink(self) -> None:
+        from ..data import PHASE_UNLOCK
+        from ..game.engine import HandState
+        ctx = context()
+        ctx.session = Phase10Session.from_slot_data({"goal": 0, "death_link": False})
+        ctx.session.set_items([PHASE_UNLOCK.format(1)])
+        hand = ctx.session.start_hand(1)
+        ctx.on_deathlink({"source": "Someone", "time": 0})
+        self.assertIs(hand.state, HandState.IN_PROGRESS)
