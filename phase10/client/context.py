@@ -107,7 +107,7 @@ class Phase10CommandProcessor(ClientCommandProcessor):
         mine = self.ctx.session.score_record()
         self.output(f"You: {mine['score']} pts, {mine['cleared']} cleared, {mine['won']} won")
         if not self.ctx.rivals:
-            self.output("Nobody else in this room is playing AP_10.")
+            self.output(f"Nobody else in this room is playing {GAME_NAME}.")
             return
         for name, record in sorted(self.ctx.rivals.values(),
                                    key=lambda r: r[1]["score"] if r[1] else float("inf")):

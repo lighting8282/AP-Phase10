@@ -27,7 +27,21 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 YAMLS = PROJECT_ROOT / "tests" / "yaml" / "multi"
-GAME = "AP_10"
+def _game_name() -> str:
+    """GAME_NAME, read from phase10/data.py by path.
+
+    CLAUDE.md: it lives once, there. Loaded by path rather than imported so
+    nothing else in the package runs (see check_js_tables.py).
+    """
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "p10data", Path(__file__).resolve().parent.parent / "phase10" / "data.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.GAME_NAME
+
+
+GAME = _game_name()
 
 AP = os.environ.get("AP_ROOT", "C:/Users/turtl/Archipelago")
 sys.path.insert(0, AP)
