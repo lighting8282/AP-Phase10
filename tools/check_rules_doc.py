@@ -139,7 +139,34 @@ for mode in ("deny", "dig"):
         claim(f"a played Skip cannot be picked up ({mode})", "Skip" in str(err))
 
 # -- going out ---------------------------------------------------------------
-claim("laying your last card goes out", h2.state is not HandState.WENT_OUT)
+# Both ways the README names: hitting your last card, and discarding it. The
+# claim used to read `is not WENT_OUT` of a hand that still held two cards, so
+# it passed whatever going out did.
+def laid_with(extra):
+    hand = PhaseHand(1, GameConfig(wilds_in_deck=0, max_draws=0), random.Random(2),
+                     table=Table())
+    hand.hand = list(set_hand) + [extra]
+    hand.lay_down()
+    return hand
+
+
+# Laid down with one card no group takes; the next draw is a 7, which one does.
+h6 = laid_with(number_card(12, Color.YELLOW))
+h6.table.stock.insert(0, number_card(7, Color.GREEN))
+h6.draw()
+seven = next(c for c in h6.hand if c.rank == 7)
+h6.hit(seven, next(m for m in h6.melds if m.accepts(seven)))
+h6.discard_card(h6.hand[0])
+claim("discarding your last card goes out", h6.state is HandState.WENT_OUT)
+
+# The same, the other way round: throw the 12, then hit the 7 as the last card.
+h7 = laid_with(number_card(12, Color.YELLOW))
+h7.table.stock.insert(0, number_card(7, Color.GREEN))
+h7.draw()
+h7.discard_card(next(c for c in h7.hand if c.rank == 12))
+last = h7.hand[0]
+h7.hit(last, next(m for m in h7.melds if m.accepts(last)))
+claim("hitting your last card goes out", h7.state is HandState.WENT_OUT)
 
 print(f"{len(ok)} claims checked")
 for line in bad:
