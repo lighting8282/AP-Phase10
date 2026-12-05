@@ -9,17 +9,17 @@
 // before the restore lands would overwrite a real one with that empty rebuild.
 // Nothing is saved until restoreState is "done".
 
-import { Client } from "../node_modules/archipelago.js/dist/index.js?v=014d9492";
+import { Client } from "../node_modules/archipelago.js/dist/index.js?v=7464120f";
 
 import {
   GAME_NAME, LOCATION_NAME_TO_ID, MULLIGAN, PHASE_COUNT, WILD_CARD, phaseUnlock,
   storeLocationName,
 }
-  from "./data.js?v=014d9492";
-import { STOCK_SKIPS } from "./cards.js?v=014d9492";
-import { Phase10Game, roundToString } from "./game.js?v=014d9492";
-import { Phase10Session, readScoreRecord, scoreKey } from "./session.js?v=014d9492";
-import { describeMeldCards } from "./phases.js?v=014d9492";
+  from "./data.js?v=7464120f";
+import { STOCK_SKIPS } from "./cards.js?v=7464120f";
+import { Phase10Game, roundToString } from "./game.js?v=7464120f";
+import { Phase10Session, readScoreRecord, scoreKey } from "./session.js?v=7464120f";
+import { describeMeldCards } from "./phases.js?v=7464120f";
 
 /**
  * The deck a free-play run is dealt, with no Archipelago to hand items out.
@@ -167,6 +167,10 @@ export class Phase10Client {
    * this browser.
    */
   async startFreePlay({ fresh = false, phases = null } = {}) {
+    // "Just play" is offered again after "Change", while still connected. The
+    // room's listeners stay registered, so a live socket went on feeding the
+    // seed's items into the free-play deck. Leave the room first.
+    this.client.socket.disconnect();
     this.connected = false;
     this.offline = true;
     this.goalSent = false;
@@ -358,6 +362,8 @@ export class Phase10Client {
    * again on reconnect.
    */
   syncItems() {
+    // Free play deals its own deck; the room's items are not part of it.
+    if (this.offline) return;
     const before = this.session.unlockedPhases;
     this.session.setItems(this.client.items.received.map((item) => item.name));
     for (const phase of this.session.unlockedPhases) {

@@ -312,6 +312,26 @@ const packet = { cmd: "PrintJSON", data: [{ text: "one line, one packet" }] };
   check("a seed connected afterwards has the full set", app.phaseCap, PHASE_COUNT);
 }
 
+// -- a seed, then free play --------------------------------------------------
+// "Just play" is offered again while connected. Free play has to leave the
+// room, or the room's items keep landing in the free-play deck.
+{
+  const app = new Phase10Client({});
+  offline(app, { goal: 0, checks_per_phase: 4 });
+  await app.connect("localhost:38281", "Tester");
+  let left = false;
+  app.client.socket.disconnect = () => { left = true; };
+  await app.startFreePlay({ fresh: true });
+  check("free play leaves the room", left, true);
+  const unlocked = [...app.session.unlockedPhases];
+  Object.defineProperty(app.client.items, "received", {
+    get: () => [{ name: "Phase 7 Unlocked" }], configurable: true,
+  });
+  app.syncItems();
+  check("and the room's items stay out of the free-play deck",
+    [...app.session.unlockedPhases], unlocked);
+}
+
 // -- what was on the table when the round ended ------------------------------
 // The seat panels show this until the next round starts, and the round ends
 // the instant somebody goes out -- which is exactly when you want to read it.
