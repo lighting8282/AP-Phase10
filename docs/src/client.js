@@ -9,17 +9,17 @@
 // before the restore lands would overwrite a real one with that empty rebuild.
 // Nothing is saved until restoreState is "done".
 
-import { Client } from "../node_modules/archipelago.js/dist/index.js?v=3c4ed2ae";
+import { Client } from "../node_modules/archipelago.js/dist/index.js?v=014d9492";
 
 import {
   GAME_NAME, LOCATION_NAME_TO_ID, MULLIGAN, PHASE_COUNT, WILD_CARD, phaseUnlock,
   storeLocationName,
 }
-  from "./data.js?v=3c4ed2ae";
-import { STOCK_SKIPS } from "./cards.js?v=3c4ed2ae";
-import { Phase10Game, roundToString } from "./game.js?v=3c4ed2ae";
-import { Phase10Session, readScoreRecord, scoreKey } from "./session.js?v=3c4ed2ae";
-import { describeMeldCards } from "./phases.js?v=3c4ed2ae";
+  from "./data.js?v=014d9492";
+import { STOCK_SKIPS } from "./cards.js?v=014d9492";
+import { Phase10Game, roundToString } from "./game.js?v=014d9492";
+import { Phase10Session, readScoreRecord, scoreKey } from "./session.js?v=014d9492";
+import { describeMeldCards } from "./phases.js?v=014d9492";
 
 /**
  * The deck a free-play run is dealt, with no Archipelago to hand items out.
@@ -283,6 +283,10 @@ export class Phase10Client {
     const slotData = await this.client.login(url, slotName, GAME_NAME, options);
     // A connect after free play must not leave the local-save path armed.
     this.offline = false;
+    // Nor its phase cap: a seed is always the full set, and a ten-phase run
+    // played first left only phases 1-10 on the board, with no way to send
+    // the rest of the seed's checks short of a reload.
+    this.phaseCap = PHASE_COUNT;
 
     this.session = Phase10Session.fromSlotData(slotData, new Phase10Game());
     this.goalSent = false;
