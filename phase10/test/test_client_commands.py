@@ -310,3 +310,42 @@ class TestDenyCommand(unittest.TestCase):
         for bad in ("0", "-1", "9", "x"):
             cp(f"/deny {bad}")
             self.assertTrue(hand.deny_pending, bad)
+
+
+class TestPositions(unittest.TestCase):
+    def test_lay_zero_and_negatives_are_refused(self) -> None:
+        # 0 - 1 is -1, which Python reads as the last option: /lay 0 laid the
+        # phase down with a choice the player never made.
+        session = Phase10Session.from_slot_data(
+            {"goal": 0, "starting_draws": 6, "checks_per_phase": 4, "opponents": 0},
+            random.Random(11),
+        )
+        session.set_items([PHASE_UNLOCK.format(1)])
+        ctx = FakeContext(session)
+        cp = RecordingProcessor(ctx)
+        cp("/play 1")
+        hand = session.hand
+        hand.hand[:] = [number_card(r, c) for r in (7, 5)
+                        for c in (Color.RED, Color.BLUE, Color.GREEN)]
+        hand.hand += [number_card(1, Color.YELLOW), number_card(12, Color.YELLOW)]
+        self.assertGreater(len(hand.lay_down_options()), 1)
+        for bad in ("0", "-1"):
+            cp(f"/lay {bad}")
+            self.assertFalse(hand.laid, bad)
+
+    def test_hit_zero_is_refused(self) -> None:
+        ctx, cp, hand = laid_with_cards_left()
+        hand.hand.append(number_card(7, Color.YELLOW))
+        before = len(hand.hand)
+        cp("/hit 0")
+        self.assertEqual(len(hand.hand), before)
+        self.assertTrue(any("Pick a group" in line for line in cp.lines))
+
+    def test_discard_negative_is_refused(self) -> None:
+        ctx, cp = make()
+        cp("/play 1")
+        hand = ctx.session.hand
+        cp("/draw")
+        before = list(hand.hand)
+        cp("/discard -1")
+        self.assertEqual(hand.hand, before)

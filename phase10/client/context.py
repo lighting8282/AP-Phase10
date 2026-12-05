@@ -42,6 +42,18 @@ def render_group(index: int, group) -> str:
     return f"  group {index}  {cards}"
 
 
+def at_position(text: str, count: int, first: int = 0) -> int:
+    """The list index a typed position names, counting from `first`.
+
+    Refuses anything outside the list rather than letting Python's negative
+    indexing through: `/lay 0` used to lay the last option down, unasked.
+    """
+    index = int(text) - first
+    if not 0 <= index < count:
+        raise IndexError(text)
+    return index
+
+
 class Phase10CommandProcessor(ClientCommandProcessor):
     ctx: Phase10Context
 
@@ -228,7 +240,7 @@ class Phase10CommandProcessor(ClientCommandProcessor):
         if hand is None:
             return
         try:
-            card = hand.hand[int(index)]
+            card = hand.hand[at_position(index, len(hand.hand))]
         except (ValueError, IndexError):
             self.output(f"Pick a position between 0 and {len(hand.hand) - 1}.")
             return
@@ -332,8 +344,7 @@ class Phase10CommandProcessor(ClientCommandProcessor):
             return
 
         try:
-            index = int(target)
-            meld = targets[index - 1]
+            meld = targets[at_position(target, len(targets), first=1)]
         except (ValueError, IndexError):
             self.output(f"Pick a group from 1 to {len(targets)}.")
             return
@@ -481,7 +492,7 @@ class Phase10CommandProcessor(ClientCommandProcessor):
         picked = None
         if choice:
             try:
-                picked = options[int(choice) - 1]
+                picked = options[at_position(choice, len(options), first=1)]
             except (ValueError, IndexError):
                 self.output(f"Pick 1 to {len(options)}.")
                 return
