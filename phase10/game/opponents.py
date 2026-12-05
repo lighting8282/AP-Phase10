@@ -56,8 +56,11 @@ class OpponentSkill:
 #: phases at eight draws -- present, not punishing.
 EASY = OpponentSkill("easy", discard_awareness= 0.4, discard_error=0.5)
 MID = OpponentSkill("mid", discard_awareness=0.7, discard_error=0.25)
-HARD = OpponentSkill("high", discard_awareness= 1.0, discard_error=0.0)
+HARD = OpponentSkill("hard", discard_awareness= 1.0, discard_error=0.0)
 
+#: Keyed by the option's own words, which is what slot data carries
+#: (`opponent_skill.current_key`). A name that is not a key here falls back to
+#: mid without a word, so these must stay spelled as the option spells them.
 SKILLS = {skill.name: skill for skill in (EASY, MID, HARD)}
 
 

@@ -354,6 +354,18 @@ class TestOpponents(unittest.TestCase):
         self.assertEqual(session(opponents=0).opponents, 0)
         self.assertEqual(session(opponents=2).opponents, 2)
 
+    def test_every_skill_the_world_sends_is_the_one_seated(self) -> None:
+        # The world sends the option's key, "hard" included. Python once named
+        # its hard seat "high", so a hard seed quietly played as mid here and
+        # as hard in the browser.
+        from ..game.opponents import EASY, HARD, MID
+        for key, skill in (("easy", EASY), ("mid", MID), ("hard", HARD)):
+            s = session(opponent_skill=key)
+            self.assertEqual(s.opponent_skill, key)
+            s.set_items([PHASE_UNLOCK.format(1)])
+            s.start_hand(1)
+            self.assertTrue(all(seat.skill is skill for seat in s.seats), key)
+
     def test_seats_are_dealt_from_the_same_deck(self) -> None:
         s, hand = self.opened()
         self.assertEqual(len(s.seats), 3)
