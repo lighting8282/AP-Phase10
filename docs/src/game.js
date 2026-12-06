@@ -17,8 +17,8 @@
  * ones you played round one with.
  */
 
-import { handScore } from "./cards.js?v=2e282c96";
-import { HAND_STATE, PhaseHand } from "./engine.js?v=2e282c96";
+import { handScore } from "./cards.js?v=289a6bbc";
+import { HAND_STATE, PhaseHand } from "./engine.js?v=289a6bbc";
 
 /**
  * Bumped when the saved shape changes. A payload from a different version is

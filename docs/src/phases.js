@@ -15,7 +15,7 @@
 
 import {
   COLORS, MAX_RANK, MIN_RANK, cardToString, isNumber, isSkip, isWild,
-} from "./cards.js?v=2e282c96";
+} from "./cards.js?v=289a6bbc";
 
 /**
  * Official rules forbid completing a phase using only wild cards. The exact
