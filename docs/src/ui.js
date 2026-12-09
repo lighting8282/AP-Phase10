@@ -4,18 +4,18 @@
 // client, and holds no game state of its own. Anything it needed to remember
 // would be a second copy of something the session already owns.
 
-import { SKIP, WILD, cardFilename, isSkip, isWild, points } from "./cards.js?v=289a6bbc";
+import { SKIP, WILD, cardFilename, isSkip, isWild, points } from "./cards.js?v=38ba3f0f";
 
 //: Faces used purely as icons in the stat panel.
 const SKIP_FACE = SKIP;
 const WILD_FACE = WILD;
-import { HAND_STATE, SORT_BY_COLOR, SORT_BY_RANK } from "./engine.js?v=289a6bbc";
+import { HAND_STATE, SORT_BY_COLOR, SORT_BY_RANK } from "./engine.js?v=38ba3f0f";
 import {
   BUFFS, HANDS_WON_MILESTONES, LOCATION_NAME_TO_ID, TIERS, buffPrice,
   STORE_ALL_AT_ONCE, STORE_ALWAYS_OPEN, milestoneLocationName, phaseLocationName, storeLocationName,
-} from "./data.js?v=289a6bbc";
-import { PHASE_COUNT, meldName, phaseDescription } from "./phases.js?v=289a6bbc";
-import { Phase10Client } from "./client.js?v=289a6bbc";
+} from "./data.js?v=38ba3f0f";
+import { PHASE_COUNT, meldName, phaseDescription } from "./phases.js?v=38ba3f0f";
+import { Phase10Client } from "./client.js?v=38ba3f0f";
 
 const el = (id) => document.getElementById(id);
 

@@ -9,17 +9,17 @@
 // before the restore lands would overwrite a real one with that empty rebuild.
 // Nothing is saved until restoreState is "done".
 
-import { Client } from "../node_modules/archipelago.js/dist/index.js?v=289a6bbc";
+import { Client } from "../node_modules/archipelago.js/dist/index.js?v=38ba3f0f";
 
 import {
   GAME_NAME, LOCATION_NAME_TO_ID, MULLIGAN, PHASE_COUNT, WILD_CARD, phaseUnlock,
   storeLocationName,
 }
-  from "./data.js?v=289a6bbc";
-import { STOCK_SKIPS } from "./cards.js?v=289a6bbc";
-import { Phase10Game, roundToString } from "./game.js?v=289a6bbc";
-import { Phase10Session, readScoreRecord, scoreKey } from "./session.js?v=289a6bbc";
-import { describeMeldCards } from "./phases.js?v=289a6bbc";
+  from "./data.js?v=38ba3f0f";
+import { STOCK_SKIPS } from "./cards.js?v=38ba3f0f";
+import { Phase10Game, roundToString } from "./game.js?v=38ba3f0f";
+import { Phase10Session, readScoreRecord, scoreKey } from "./session.js?v=38ba3f0f";
+import { describeMeldCards } from "./phases.js?v=38ba3f0f";
 
 /**
  * The deck a free-play run is dealt, with no Archipelago to hand items out.
