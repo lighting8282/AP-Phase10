@@ -354,6 +354,18 @@ class TestOpponents(unittest.TestCase):
         self.assertEqual(session(opponents=0).opponents, 0)
         self.assertEqual(session(opponents=2).opponents, 2)
 
+    def test_every_skill_the_world_sends_is_the_one_seated(self) -> None:
+        # The world sends the option's key, "hard" included. Python once named
+        # its hard seat "high", so a hard seed quietly played as mid here and
+        # as hard in the browser.
+        from ..game.opponents import EASY, HARD, MID
+        for key, skill in (("easy", EASY), ("mid", MID), ("hard", HARD)):
+            s = session(opponent_skill=key)
+            self.assertEqual(s.opponent_skill, key)
+            s.set_items([PHASE_UNLOCK.format(1)])
+            s.start_hand(1)
+            self.assertTrue(all(seat.skill is skill for seat in s.seats), key)
+
     def test_seats_are_dealt_from_the_same_deck(self) -> None:
         s, hand = self.opened()
         self.assertEqual(len(s.seats), 3)
@@ -741,6 +753,18 @@ class TestStore(unittest.TestCase):
         s.start_hand(1)
         return s
 
+    def test_a_mulligan_is_refused_once_a_card_is_bought(self) -> None:
+        # The redeal replaced the hand, so the bought Wild and its points went
+        # with it while bought_cards still counted it.
+        s = self.buying()
+        s.items[MULLIGAN] = 1
+        self.assertIsNone(s.can_mulligan())
+        s.buy_buff(BUFF_WILD)
+        self.assertIn("buy a card", s.can_mulligan() or "")
+        with self.assertRaises(RuntimeError):
+            s.hand.redeal()
+        self.assertEqual(sum(c.is_wild for c in s.hand.hand) >= 1, True)
+
     def test_a_one_use_card_lands_in_your_hand(self) -> None:
         s = self.buying()
         held = len(s.hand.hand)
@@ -1003,6 +1027,23 @@ class TestRunEnds(unittest.TestCase):
         self.assertEqual(s.run_winner, ("Bo", 40))
         # Cy scored least of all but never finished, so it does not win.
         self.assertFalse(s.seat_finished(2))
+
+    def test_a_won_twenty_phase_race_survives_a_reload(self) -> None:
+        """A finished seat is saved one past the last phase, and has to load.
+
+        At a ten-phase cap that marker is 11 and loaded fine; at twenty it is
+        21, which the loader refused, so the run reopened at phase 1.
+        """
+        s = self.free()
+        s.phase_cap = PHASE_COUNT
+        s.opponent_phases[0] = PHASE_COUNT + 1
+        s._opponent_scores = [50, 300, 300]
+        self.assertTrue(s.run_over)
+        back = self.free()
+        back.phase_cap = PHASE_COUNT
+        self.assertTrue(back.load_payload(s.to_payload()))
+        self.assertEqual(back.opponent_phases[0], PHASE_COUNT + 1)
+        self.assertTrue(back.run_over)
 
     def test_seats_stop_one_past_the_cap(self) -> None:
         """Not a phase anybody plays: it is where 'finished' is recorded."""

@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AP_10 – Phase 10 for Archipelago</title>
-<link rel="icon" type="image/svg+xml" href="assets/logo.svg?v=227172fb">
-<link rel="stylesheet" href="style.css?v=227172fb">
+<link rel="icon" type="image/svg+xml" href="assets/logo.svg?v=38ba3f0f">
+<link rel="stylesheet" href="style.css?v=38ba3f0f">
 </head>
 <body>
 <header>
   <div class="bar">
     <a class="brand" href="./" aria-label="AP_10 home">
-      <img src="assets/logo.svg?v=227172fb" alt="" width="60" height="34">
+      <img src="assets/logo.svg?v=38ba3f0f" alt="" width="60" height="34">
       <h1>AP_10</h1>
     </a>
     <span class="tagline">Phase 10 for <a href="https://archipelago.gg" target="_blank" rel="noopener">Archipelago</a></span>
@@ -24,6 +24,7 @@
     <input id="slot" placeholder="Slot name" size="14" aria-label="Slot name">
     <input id="password" type="password" placeholder="Password" size="12" aria-label="Password">
     <button type="submit" id="connect-button">Connect</button>
+    <div id="recent-connections"></div>
   </form>
   <!-- The way in for anyone without a slot: the same game, no server. -->
   <p id="free-play-offer">
@@ -166,9 +167,11 @@
         4-5-6-7, and that decides what the group will take afterwards. Every
         group needs at least one real card.</p>
 
-        <p><b>A Skip</b> is never part of a phase. Play it to look at the top
+        <p><b>A Skip</b> is never part of a phase. In free play, as in the
+        box, you discard it and pick who misses their next turn. In an
+        Archipelago seed it usually digs instead: play it to look at the top
         three of the stock and keep one, free — it costs no draw, and the Skip
-        becomes that turn's discard.</p>
+        becomes that turn's discard. The seed's Skip mode decides which.</p>
 
         <p><b>Runs do not wrap</b>: 11-12-1 is not a run.</p>
       </div>
@@ -222,6 +225,6 @@
   </div>
 </div>
 
-<script type="module" src="src/ui.js?v=227172fb"></script>
+<script type="module" src="src/ui.js?v=38ba3f0f"></script>
 </body>
 </html>

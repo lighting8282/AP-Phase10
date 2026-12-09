@@ -27,6 +27,7 @@ ModuleUpdate.update_ran = True
 from ..client.context import Phase10CommandProcessor
 from ..client.session import Phase10Session
 from ..data import PHASE_UNLOCK, SKIP_CARD
+from ..game.cards import Color, number_card
 from ..game.engine import HandState
 
 
@@ -38,6 +39,7 @@ class FakeContext:
         self.rng = random.Random(11)
         self.settled: list = []
         self.lines: list[str] = []
+        self.save_pending = False
 
     def report_table(self) -> None:
         """Read out the seats' turns, as the real context does. Without this
@@ -138,6 +140,16 @@ class TestPlayCommands(unittest.TestCase):
         cp("/grind 1 3")
         self.assertTrue(any("Finish the current round first" in line for line in cp.lines))
 
+    def test_grind_reports_only_its_own_rounds(self) -> None:
+        # The count was the game's round number, so after earlier rounds a
+        # grind that stopped early said it played more than it did.
+        ctx, cp = make()
+        cp("/grind 1 4")
+        cp.lines.clear()
+        ctx.session.locked_phase = 2  # Phase Lock: phase 1 is refused at once
+        cp("/grind 1 3")
+        self.assertTrue(any("Played 0 round(s)" in line for line in cp.lines), cp.lines)
+
     def test_grind_stops_on_a_locked_phase(self) -> None:
         ctx, cp = make()
         cp("/grind 7 3")
@@ -213,3 +225,166 @@ class TestSortCommand(unittest.TestCase):
         ctx, cp = make()
         cp("/sort")
         self.assertTrue(any("No hand" in line for line in cp.lines))
+
+
+def laid_with_cards_left(starting_draws: int = 6):
+    """Solo phase 1 laid down from a known hand, with two cards still held."""
+    session = Phase10Session.from_slot_data(
+        {"goal": 0, "starting_draws": starting_draws, "checks_per_phase": 4,
+         "opponents": 0},
+        random.Random(11),
+    )
+    session.set_items([PHASE_UNLOCK.format(1)])
+    ctx = FakeContext(session)
+    cp = RecordingProcessor(ctx)
+    cp("/play 1")
+    hand = session.hand
+    hand.hand[:] = [number_card(r, c) for r in (7, 5)
+                    for c in (Color.RED, Color.BLUE, Color.GREEN)]
+    hand.hand += [number_card(1, Color.YELLOW), number_card(12, Color.YELLOW)]
+    options = hand.lay_down_options()
+    cp("/lay" if len(options) == 1 else "/lay 1")
+    return ctx, cp, hand
+
+
+class TestMovesThatEndTheRound(unittest.TestCase):
+    def test_laying_down_with_cards_left_does_not_settle(self) -> None:
+        ctx, cp, hand = laid_with_cards_left()
+        self.assertTrue(hand.laid)
+        self.assertIs(hand.state, HandState.IN_PROGRESS)
+        self.assertEqual(ctx.settled, [])
+        self.assertEqual(ctx.session.game.rounds, [])
+
+    def test_a_round_that_ends_cleared_after_a_discard_is_settled(self) -> None:
+        # Laid down, then play on until the draw budget runs out. That ends the
+        # round PHASE_LAID on a discard, which used to be left unsettled.
+        ctx, cp, hand = laid_with_cards_left(starting_draws=2)
+        for _ in range(10):
+            if hand.state is not HandState.IN_PROGRESS:
+                break
+            cp("/draw")
+            cp("/discard 0")
+        self.assertIsNot(hand.state, HandState.IN_PROGRESS)
+        self.assertEqual(ctx.settled, [hand])
+        self.assertEqual(len(ctx.session.game.rounds), 1)
+        self.assertTrue(ctx.session.game.rounds[0].cleared)
+
+    def test_going_out_by_discarding_the_last_card_is_settled(self) -> None:
+        ctx, cp, hand = laid_with_cards_left()
+        cp("/draw")
+        # Keep only one card, so the discard sheds the last of the hand.
+        hand.hand[:] = hand.hand[:1]
+        cp("/discard 0")
+        self.assertIs(hand.state, HandState.WENT_OUT)
+        self.assertEqual(ctx.settled, [hand])
+        self.assertTrue(ctx.session.game.rounds[0].went_out)
+
+
+class TestDenyCommand(unittest.TestCase):
+    def thrown(self):
+        """A deny-mode hand that has just discarded a Skip at a full table."""
+        session = Phase10Session.from_slot_data(
+            {"goal": 0, "starting_draws": 6, "checks_per_phase": 4,
+             "opponents": 3, "skip_mode": "deny"},
+            random.Random(11),
+        )
+        session.set_items([PHASE_UNLOCK.format(1), SKIP_CARD])
+        ctx = FakeContext(session)
+        cp = RecordingProcessor(ctx)
+        cp("/play 1")
+        hand = session.hand
+        cp("/draw")
+        skip = next(i for i, c in enumerate(hand.hand) if c.is_skip)
+        cp(f"/discard {skip}")
+        return ctx, cp, hand
+
+    def test_a_thrown_skip_asks_who_misses_a_turn(self) -> None:
+        ctx, cp, hand = self.thrown()
+        self.assertTrue(hand.deny_pending)
+        self.assertTrue(any("/deny" in line for line in cp.lines))
+
+    def test_deny_names_the_seat_and_frees_the_hand(self) -> None:
+        # Nothing in the client could aim the Skip, so every later draw and
+        # discard was refused and the round could never end.
+        ctx, cp, hand = self.thrown()
+        target = hand.pending_deny[1]
+        cp("/deny 2")
+        self.assertFalse(hand.deny_pending)
+        denied = [e.detail.get("seat") for e in hand.events if e.kind == "skip_denied"]
+        self.assertEqual(denied, [target.name])
+        self.assertTrue(any(f"{target.name} will miss a turn" in line for line in cp.lines))
+        cp("/draw")
+        self.assertTrue(hand.drew_this_turn or hand.state is not HandState.IN_PROGRESS)
+
+    def test_deny_out_of_range_is_refused(self) -> None:
+        ctx, cp, hand = self.thrown()
+        for bad in ("0", "-1", "9", "x"):
+            cp(f"/deny {bad}")
+            self.assertTrue(hand.deny_pending, bad)
+
+
+class TestPositions(unittest.TestCase):
+    def test_lay_zero_and_negatives_are_refused(self) -> None:
+        # 0 - 1 is -1, which Python reads as the last option: /lay 0 laid the
+        # phase down with a choice the player never made.
+        session = Phase10Session.from_slot_data(
+            {"goal": 0, "starting_draws": 6, "checks_per_phase": 4, "opponents": 0},
+            random.Random(11),
+        )
+        session.set_items([PHASE_UNLOCK.format(1)])
+        ctx = FakeContext(session)
+        cp = RecordingProcessor(ctx)
+        cp("/play 1")
+        hand = session.hand
+        hand.hand[:] = [number_card(r, c) for r in (7, 5)
+                        for c in (Color.RED, Color.BLUE, Color.GREEN)]
+        hand.hand += [number_card(1, Color.YELLOW), number_card(12, Color.YELLOW)]
+        self.assertGreater(len(hand.lay_down_options()), 1)
+        for bad in ("0", "-1"):
+            cp(f"/lay {bad}")
+            self.assertFalse(hand.laid, bad)
+
+    def test_hit_zero_is_refused(self) -> None:
+        ctx, cp, hand = laid_with_cards_left()
+        hand.hand.append(number_card(7, Color.YELLOW))
+        before = len(hand.hand)
+        cp("/hit 0")
+        self.assertEqual(len(hand.hand), before)
+        self.assertTrue(any("Pick a group" in line for line in cp.lines))
+
+    def test_discard_negative_is_refused(self) -> None:
+        ctx, cp = make()
+        cp("/play 1")
+        hand = ctx.session.hand
+        cp("/draw")
+        before = list(hand.hand)
+        cp("/discard -1")
+        self.assertEqual(hand.hand, before)
+
+
+class TestPhaseRange(unittest.TestCase):
+    def test_a_bad_phase_names_the_real_range(self) -> None:
+        # The world ships twenty phases; the message said ten.
+        from ..data import PHASE_COUNT
+        ctx, cp = make()
+        cp("/play 99")
+        cp("/grind 99")
+        refusals = [line for line in cp.lines if "phase number" in line]
+        self.assertEqual(len(refusals), 2)
+        self.assertTrue(all(f"1 to {PHASE_COUNT}" in line for line in refusals))
+
+
+class TestMulliganCommand(unittest.TestCase):
+    def test_a_spent_mulligan_is_saved_at_once(self) -> None:
+        # Spending one never asked for a save, so a reconnect before the hand
+        # settled restored the Mulligan as unspent.
+        from ..data import MULLIGAN
+        session = Phase10Session.from_slot_data(
+            {"goal": 0, "starting_draws": 6, "checks_per_phase": 4}, random.Random(11))
+        session.set_items([PHASE_UNLOCK.format(1), MULLIGAN])
+        ctx = FakeContext(session)
+        cp = RecordingProcessor(ctx)
+        cp("/play 1")
+        cp("/mulligan")
+        self.assertEqual(session.mulligans_used, 1)
+        self.assertTrue(ctx.save_pending)

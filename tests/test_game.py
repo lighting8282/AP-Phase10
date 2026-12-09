@@ -712,6 +712,21 @@ def test_redeal_refused_after_a_skip():
     raise AssertionError("redeal must be refused once a Skip has been played")
 
 
+def test_draw_refused_with_a_dig_pending():
+    # Skip, then draw, then keep a dug card grew the hand by one for free.
+    hand = fresh_hand(starting_skips=1)
+    held = len(hand.hand)
+    hand.play_skip()
+    try:
+        hand.draw()
+    except RuntimeError:
+        pass
+    else:
+        raise AssertionError("draw must be refused with a dig pending")
+    hand.take_dug(0)
+    assert len(hand.hand) == held, (len(hand.hand), held)
+
+
 def test_redeal_refused_with_a_dig_pending():
     hand = fresh_hand(starting_skips=1)
     hand.play_skip()

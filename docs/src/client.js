@@ -9,17 +9,17 @@
 // before the restore lands would overwrite a real one with that empty rebuild.
 // Nothing is saved until restoreState is "done".
 
-import { Client } from "../node_modules/archipelago.js/dist/index.js?v=227172fb";
+import { Client } from "../node_modules/archipelago.js/dist/index.js?v=38ba3f0f";
 
 import {
   GAME_NAME, LOCATION_NAME_TO_ID, MULLIGAN, PHASE_COUNT, WILD_CARD, phaseUnlock,
   storeLocationName,
 }
-  from "./data.js?v=227172fb";
-import { STOCK_SKIPS } from "./cards.js?v=227172fb";
-import { Phase10Game, roundToString } from "./game.js?v=227172fb";
-import { Phase10Session, readScoreRecord, scoreKey } from "./session.js?v=227172fb";
-import { describeMeldCards } from "./phases.js?v=227172fb";
+  from "./data.js?v=38ba3f0f";
+import { STOCK_SKIPS } from "./cards.js?v=38ba3f0f";
+import { Phase10Game, roundToString } from "./game.js?v=38ba3f0f";
+import { Phase10Session, readScoreRecord, scoreKey } from "./session.js?v=38ba3f0f";
+import { describeMeldCards } from "./phases.js?v=38ba3f0f";
 
 /**
  * The deck a free-play run is dealt, with no Archipelago to hand items out.
@@ -167,6 +167,10 @@ export class Phase10Client {
    * this browser.
    */
   async startFreePlay({ fresh = false, phases = null } = {}) {
+    // "Just play" is offered again after "Change", while still connected. The
+    // room's listeners stay registered, so a live socket went on feeding the
+    // seed's items into the free-play deck. Leave the room first.
+    this.client.socket.disconnect();
     this.connected = false;
     this.offline = true;
     this.goalSent = false;
@@ -283,6 +287,10 @@ export class Phase10Client {
     const slotData = await this.client.login(url, slotName, GAME_NAME, options);
     // A connect after free play must not leave the local-save path armed.
     this.offline = false;
+    // Nor its phase cap: a seed is always the full set, and a ten-phase run
+    // played first left only phases 1-10 on the board, with no way to send
+    // the rest of the seed's checks short of a reload.
+    this.phaseCap = PHASE_COUNT;
 
     this.session = Phase10Session.fromSlotData(slotData, new Phase10Game());
     this.goalSent = false;
@@ -354,6 +362,8 @@ export class Phase10Client {
    * again on reconnect.
    */
   syncItems() {
+    // Free play deals its own deck; the room's items are not part of it.
+    if (this.offline) return;
     const before = this.session.unlockedPhases;
     this.session.setItems(this.client.items.received.map((item) => item.name));
     for (const phase of this.session.unlockedPhases) {

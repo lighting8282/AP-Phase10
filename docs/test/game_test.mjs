@@ -252,6 +252,19 @@ check(many.scorecard(10)[0].includes("4 earlier round(s)"), "scorecard elides ol
 
   eq(gameConfig({}).skipMode, "dig", "the default is still the dig");
 
+  // Skip, then draw, then keep a dug card grew the hand by one for free.
+  {
+    const cfg = gameConfig({ wildsInDeck: 8, maxDraws: 0, startingSkips: 1 });
+    const hand = new PhaseHand(1, cfg, { random: mulberry32(3), table: new Table() });
+    const held = hand.hand.length;
+    hand.playSkip();
+    let refused = false;
+    try { hand.draw(); } catch { refused = true; }
+    eq(refused, true, "a draw is refused while a dig is pending");
+    hand.takeDug(0);
+    eq(hand.hand.length, held, "and the dig leaves the hand its size");
+  }
+
   /** Draw, then throw a Skip, which is how one is played here. */
   const throwSkip = (t) => {
     t.hand.hand.push(SKIP);

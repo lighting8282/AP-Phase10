@@ -496,6 +496,18 @@ fixtures.sequences.forEach((script, index) => {
   check("and the engine counted it", bought.hand.boughtCards, 1);
   check("and it cost no draw", bought.hand.drawsUsed, 0);
 
+  // A Mulligan redeals the hand outright, so the card bought into it -- and
+  // the points it cost -- went with it.
+  const mull = buying();
+  mull.items.set(MULLIGAN, 1);
+  check("a Mulligan is open before buying", mull.canMulligan(), null);
+  mull.buyBuff(BUFF_WILD);
+  check("and refused once a card is bought",
+    mull.canMulligan(), "A Mulligan only works before you buy a card.");
+  let redealt = true;
+  try { mull.hand.redeal(); } catch { redealt = false; }
+  check("the engine refuses the redeal too", redealt, false);
+
   // Every point the ladder does not need, not just the buff budget: the slack
   // is spendable too, and deliberately. It existed so the last slot was not
   // hostage to where the final point landed, and the reservation now does that
@@ -811,6 +823,26 @@ fixtures.sequences.forEach((script, index) => {
 
   check("a seed from before the option keeps its climb", table({}).opponentPhase, "own");
   check("an unknown word does too", table({ opponent_phase: "x" }).opponentPhase, "own");
+}
+
+// -- a won race survives a reload ---------------------------------------------
+// A finished seat is saved one past the last phase. At a ten-phase cap that is
+// 11 and loaded fine; at twenty it is 21, which the loader refused, so every
+// seat went back to phase 1 and a run a seat had won reopened.
+{
+  const race = () => session(
+    { goal: 0, starting_draws: 0, checks_per_phase: 0, race_to_end: true, opponents: 3 },
+    [],
+  );
+  const won = race();
+  won.opponentPhases[0] = PHASE_COUNT + 1;
+  won._opponentScores = [50, 300, 300];
+  check("a seat past the last phase ends the race", won.runOver, true);
+  const back = race();
+  check("the finished race loads",
+    back.loadPayload(JSON.parse(JSON.stringify(won.toPayload()))), true);
+  check("with the finished seat still finished", back.opponentPhases[0], PHASE_COUNT + 1);
+  check("and the run still over", back.runOver, true);
 }
 
 for (const line of failures) console.log(`  FAIL ${line}`);

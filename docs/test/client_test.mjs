@@ -300,6 +300,60 @@ const packet = { cmd: "PrintJSON", data: [{ text: "one line, one packet" }] };
   check("a seed is not capped at all", seed.phaseCap, PHASE_COUNT);
 }
 
+// -- free play, then a seed --------------------------------------------------
+// The cap is free play's choice. A ten-phase run played before connecting left
+// only phases 1-10 on the board for the seed.
+{
+  const app = new Phase10Client({});
+  offline(app, { goal: 0, checks_per_phase: 4 });
+  await app.startFreePlay({ fresh: true, phases: 10 });
+  check("free play capped at ten", app.phaseCap, 10);
+  await app.connect("localhost:38281", "Tester");
+  check("a seed connected afterwards has the full set", app.phaseCap, PHASE_COUNT);
+}
+
+// -- a seed, then free play --------------------------------------------------
+// "Just play" is offered again while connected. Free play has to leave the
+// room, or the room's items keep landing in the free-play deck.
+{
+  const app = new Phase10Client({});
+  offline(app, { goal: 0, checks_per_phase: 4 });
+  await app.connect("localhost:38281", "Tester");
+  let left = false;
+  app.client.socket.disconnect = () => { left = true; };
+  await app.startFreePlay({ fresh: true });
+  check("free play leaves the room", left, true);
+  const unlocked = [...app.session.unlockedPhases];
+  Object.defineProperty(app.client.items, "received", {
+    get: () => [{ name: "Phase 7 Unlocked" }], configurable: true,
+  });
+  app.syncItems();
+  check("and the room's items stay out of the free-play deck",
+    [...app.session.unlockedPhases], unlocked);
+}
+
+// -- the sort button's label -------------------------------------------------
+// ui.js is DOM-bound and has no harness here, so this reads the source: a
+// misspelt key in the custom-order branch made the button read "Sort:
+// undefined" after any drag.
+{
+  const { readFileSync } = await import("node:fs");
+  const ui = readFileSync(new URL("../src/ui.js", import.meta.url), "utf8");
+  check("the custom sort order spells its label", /\blable\b/.test(ui), false);
+}
+
+// -- the rules panel ---------------------------------------------------------
+// It opens by default for a first "Just play", and described only the dig --
+// while free play plays the printed rule, where a discarded Skip costs
+// somebody a turn.
+{
+  const { readFileSync } = await import("node:fs");
+  const page = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const skip = page.slice(page.indexOf("<b>A Skip</b>"), page.indexOf("Runs do not wrap"));
+  check("the rules panel says what a Skip does in free play", /misses/.test(skip), true);
+  check("and in a seed that digs", /top\s+three/.test(skip), true);
+}
+
 // -- what was on the table when the round ended ------------------------------
 // The seat panels show this until the next round starts, and the round ends
 // the instant somebody goes out -- which is exactly when you want to read it.

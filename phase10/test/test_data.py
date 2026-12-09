@@ -89,3 +89,43 @@ class TestIdSpaceSurvivesMorePhases(unittest.TestCase):
             self.assertLessEqual(
                 phase_card_count(PHASES[phase]), MAX_PHASE_CARDS,
                 f"Phase {phase} asks for more cards than a hand can hold")
+
+
+class TestGameNameLivesOnce(unittest.TestCase):
+    """CLAUDE.md: GAME_NAME lives once, in data.py, and Python reads it there.
+
+    A string the player sees, or one a tool matches slots by, that spells the
+    name out would quietly keep the old one through a rename. Docstrings and
+    comments may say it; code may not.
+    """
+
+    def test_no_code_spells_out_the_game_name(self) -> None:
+        import ast
+        import pathlib
+
+        from ..data import GAME_NAME
+
+        package = pathlib.Path(__file__).resolve().parent.parent
+        files = [p for p in package.rglob("*.py")
+                 if p.name != "data.py" and "test" not in p.parts]
+        tools = package.parent / "tools"
+        files += [tools / name for name in ("check_multiworld.py", "export_template.py")
+                  if (tools / name).exists()]
+
+        def docstrings(tree):
+            for node in ast.walk(tree):
+                if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef,
+                                     ast.AsyncFunctionDef)) and node.body:
+                    first = node.body[0]
+                    if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant):
+                        yield first.value
+
+        found = []
+        for path in files:
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            skip = {id(node) for node in docstrings(tree)}
+            for node in ast.walk(tree):
+                if (isinstance(node, ast.Constant) and isinstance(node.value, str)
+                        and GAME_NAME in node.value and id(node) not in skip):
+                    found.append(f"{path.name}:{node.lineno}")
+        self.assertEqual(found, [])

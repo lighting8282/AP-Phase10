@@ -77,7 +77,7 @@ Works on a phone.
 
 ### From the Archipelago launcher
 
-Install the apworld (below), then pick **Phase 10 Client** in the launcher. It
+Install the apworld (below), then pick **AP_10 Client** in the launcher. It
 plays through commands in the client console:
 
     /phases     every phase, what it needs, whether it is open
@@ -91,6 +91,7 @@ plays through commands in the client console:
     /hit <n>    play a card onto a group already on the table
     /skip       spend a Skip to see the top three of the pile
     /take <i>   keep one of the revealed cards
+    /deny <n>   after discarding a Skip in deny mode, pick who misses a turn
     /lay        lay your phase down
     /mulligan   throw back a dead opening hand
     /store      what the store sells and what you can afford
@@ -285,7 +286,7 @@ explanation; these are the ones that change the shape of a run most.
 | `starting_phases` | 2 | How many phases you open with; at least 2 under `new_phases` |
 | `opponents` | 3 | Computer players at the table; 0 for the pure solo game |
 | `opponent_phase` | `match` | `match`: the computer players play your phase each round. `own`: each climbs its own from Phase 1 |
-| `opponent_skill` | `
+| `opponent_skill` | `mid` | How well the computer players play: `easy`, `mid` or `hard` |
 | `starting_draws` | 6 | Draws per hand before Extra Draw items |
 | `extra_draw_items` | 5 | Extra Draw items in the pool |
 | `wild_card_items` | 8 | Wilds put back into the deck, which starts with none |

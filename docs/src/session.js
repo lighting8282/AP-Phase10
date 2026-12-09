@@ -21,11 +21,11 @@ import {
   STORE_ALL_AT_ONCE, STORE_ALWAYS_OPEN, STORE_GATINGS, STORE_LADDER, PRICE_PROGRESSION,
   DEFAULT_SCORE_THRESHOLD, MAX_SCORE_THRESHOLD, MIN_SCORE_THRESHOLD,
   OPPONENT_PHASE_MATCH, OPPONENT_PHASE_OWN, OPPONENT_PHASES, 
-} from "./data.js?v=227172fb";
-import { SKIP, STOCK_WILDS, WILD } from "./cards.js?v=227172fb";
-import { HAND_STATE, Table, gameConfig } from "./engine.js?v=227172fb";
-import { NAMES as OPPONENT_NAMES, SKILLS, buildOpponents } from "./opponents.js?v=227172fb";
-import { Phase10Game, SAVE_VERSION, roundCleared } from "./game.js?v=227172fb";
+} from "./data.js?v=38ba3f0f";
+import { SKIP, STOCK_WILDS, WILD } from "./cards.js?v=38ba3f0f";
+import { HAND_STATE, Table, gameConfig } from "./engine.js?v=38ba3f0f";
+import { NAMES as OPPONENT_NAMES, SKILLS, buildOpponents } from "./opponents.js?v=38ba3f0f";
+import { Phase10Game, SAVE_VERSION, roundCleared } from "./game.js?v=38ba3f0f";
 
 
 export const LEAN_DEAL_PENALTY = 2;
@@ -478,6 +478,7 @@ export class Phase10Session {
     }
     if (hand.digPending) return "Finish the dig first.";
     if (hand.skipsPlayed) return "A Mulligan only works before you play a Skip.";
+    if (hand.boughtCards) return "A Mulligan only works before you buy a card.";
     return null;
   }
 
@@ -764,9 +765,13 @@ export class Phase10Session {
 
     // Without this a reconnect reseats everyone on phase 1, which quietly
     // hands the player an easier table than they had earned.
+    //
+    // One past the last phase is how a race records a seat that finished
+    // (advanceOpponents), so it has to load: refusing it reseated every seat
+    // on phase 1 and reopened a run somebody had already won.
     const phases = payload.opponent_phases;
     if (Array.isArray(phases)
-        && phases.every((v) => Number.isInteger(v) && v >= 1 && v <= PHASE_COUNT)) {
+        && phases.every((v) => Number.isInteger(v) && v >= 1 && v <= PHASE_COUNT + 1)) {
       this._opponentPhases = [...phases];
     }
 

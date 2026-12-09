@@ -892,3 +892,16 @@ button.meld .meld-name::after { content: " +"; }
    its cells give up their cap before the page gives up its gutter. */
 #left #checks { gap: 0.2rem; }
 #left .chk { padding: 0 0.3rem; }
+
+
+/* Saved connections: their own row under the boxes, a little smaller. */
+#recent-connections {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
+}
+#recent-connections:empty { display: none; }
+#recent-connections button { font-size: 0.85rem; padding: 0.2rem 0.6rem; }
+

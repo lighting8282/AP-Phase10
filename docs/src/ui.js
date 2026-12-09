@@ -4,18 +4,18 @@
 // client, and holds no game state of its own. Anything it needed to remember
 // would be a second copy of something the session already owns.
 
-import { SKIP, WILD, cardFilename, isSkip, isWild, points } from "./cards.js?v=227172fb";
+import { SKIP, WILD, cardFilename, isSkip, isWild, points } from "./cards.js?v=38ba3f0f";
 
 //: Faces used purely as icons in the stat panel.
 const SKIP_FACE = SKIP;
 const WILD_FACE = WILD;
-import { HAND_STATE, SORT_BY_COLOR, SORT_BY_RANK } from "./engine.js?v=227172fb";
+import { HAND_STATE, SORT_BY_COLOR, SORT_BY_RANK } from "./engine.js?v=38ba3f0f";
 import {
   BUFFS, HANDS_WON_MILESTONES, LOCATION_NAME_TO_ID, TIERS, buffPrice,
   STORE_ALL_AT_ONCE, STORE_ALWAYS_OPEN, milestoneLocationName, phaseLocationName, storeLocationName,
-} from "./data.js?v=227172fb";
-import { PHASE_COUNT, meldName, phaseDescription } from "./phases.js?v=227172fb";
-import { Phase10Client } from "./client.js?v=227172fb";
+} from "./data.js?v=38ba3f0f";
+import { PHASE_COUNT, meldName, phaseDescription } from "./phases.js?v=38ba3f0f";
+import { Phase10Client } from "./client.js?v=38ba3f0f";
 
 const el = (id) => document.getElementById(id);
 
@@ -626,7 +626,7 @@ function moveCard(hand, from, to) {
 function showSort() {
   const button = el("sort-button");
   const { label, says } = customOrder
-  ? {lable: "Custom", says: "in the order you dragged them"}
+  ? {label: "Custom", says: "in the order you dragged them"}
   : SORTS[sortIndex]
   button.textContent = `Sort: ${label}`;
   button.setAttribute("aria-label", `Hand ${says}. Press to change.`);
@@ -1557,6 +1557,43 @@ for (const button of document.querySelectorAll("#free-play-controls .new-run")) 
     startFreePlay(true, Number(button.dataset.phases));
   });
 }
+//This is for the last three rooms the player/user was connected to, starting with the newest one first. Server and slot only. Password saved is just bad news.
+const Recent_Key = "AP10_recent_connections";
+
+function loadRecent(){
+  try {
+    const list = JSON.parse(localStorage.getItem(Recent_Key));
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveRecent(server, slot) {
+  const others = loadRecent().filter((r) => r.server !== server || r.slot !== slot);
+  try {
+    localStorage.setItem(Recent_Key, JSON.stringify([{server, slot}, ...others].slice(0,3)));
+  } catch {
+  }
+}
+
+function showRecent(){
+  const box = el("recent-connections");
+  box.replaceChildren();
+  for (const {server, slot} of loadRecent()) {
+    const button = document.createElement("button");
+    button.type= "button";
+    button.textContent = `${slot} @ ${server}`;
+    button.addEventListener("click", () => {
+      el("url").value = server;
+      el("slot").value = slot;
+      el("password").focus();
+    });
+    box.append(button);
+  }
+}
+
+showRecent();
 
 el("connect").addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -1569,6 +1606,7 @@ el("connect").addEventListener("submit", async (event) => {
     await app.connect(el("url").value.trim(), el("slot").value.trim(), el("password").value);
     status.className = "live";
     status.textContent = `connected as ${el("slot").value.trim()}`;
+    saveRecent(el("url").value.trim(), el("slot").value.trim());
     // Connecting after a free-play run takes its controls away with it.
     el("free-play-controls").hidden = true;
     // The form is used once. On a phone it was eating a fifth of the screen

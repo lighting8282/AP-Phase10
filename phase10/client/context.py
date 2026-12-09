@@ -42,6 +42,18 @@ def render_group(index: int, group) -> str:
     return f"  group {index}  {cards}"
 
 
+def at_position(text: str, count: int, first: int = 0) -> int:
+    """The list index a typed position names, counting from `first`.
+
+    Refuses anything outside the list rather than letting Python's negative
+    indexing through: `/lay 0` used to lay the last option down, unasked.
+    """
+    index = int(text) - first
+    if not 0 <= index < count:
+        raise IndexError(text)
+    return index
+
+
 class Phase10CommandProcessor(ClientCommandProcessor):
     ctx: Phase10Context
 
@@ -54,6 +66,21 @@ class Phase10CommandProcessor(ClientCommandProcessor):
         """
         self.ctx.report_table()
         self._cmd_hand()
+
+    def _after_move(self, hand) -> None:
+        """Settle the hand if the move just ended it, else hand the turn on.
+
+        Any move can end the round -- throwing or laying your last card, the
+        draw budget running out behind a discard, a seat going out while you
+        waited -- and an ended round has to be settled to be recorded. Testing
+        for FAILED alone left a round that ended cleared on the game with no
+        result, no checks and no save. The browser settles on anything but
+        in-progress, and so does this.
+        """
+        if hand.state is HandState.IN_PROGRESS:
+            self._after_acting()
+        else:
+            self.ctx.settle(hand)
 
     def _require_hand(self):
         hand = self.ctx.session.hand
@@ -80,7 +107,7 @@ class Phase10CommandProcessor(ClientCommandProcessor):
         mine = self.ctx.session.score_record()
         self.output(f"You: {mine['score']} pts, {mine['cleared']} cleared, {mine['won']} won")
         if not self.ctx.rivals:
-            self.output("Nobody else in this room is playing AP_10.")
+            self.output(f"Nobody else in this room is playing {GAME_NAME}.")
             return
         for name, record in sorted(self.ctx.rivals.values(),
                                    key=lambda r: r[1]["score"] if r[1] else float("inf")):
@@ -120,7 +147,7 @@ class Phase10CommandProcessor(ClientCommandProcessor):
             if number not in PHASES:
                 raise ValueError
         except ValueError:
-            self.output("Give a phase number from 1 to 10.")
+            self.output(f"Give a phase number from 1 to {PHASE_COUNT}.")
             return
         try:
             self.ctx.session.start_hand(number)
@@ -179,8 +206,14 @@ class Phase10CommandProcessor(ClientCommandProcessor):
                 for s in seats
             )
             self.output(f"table: {racing}    -- /table for detail")
-        if hand.skips_in_hand:
-            what = ("/skip denies the next player a turn"
+        if hand.deny_pending:
+            self.output("Your Skip is down. Who misses their turn? /deny <n>")
+            for index, seat in enumerate(hand.pending_deny, 1):
+                doing = (f"down, {len(seat.hand)} left to shed" if seat.laid_down
+                         else f"building, {len(seat.hand)} cards")
+                self.output(f"  [{index}] {seat.name} - {doing}")
+        elif hand.skips_in_hand:
+            what = ("discard one, then /deny picks who misses a turn"
                     if hand.config.skip_mode == "deny" else "/skip digs for free")
             self.output(f"{hand.skips_in_hand} Skip(s) in hand -- {what}")
         if not hand.laid and hand.can_lay_down():
@@ -207,7 +240,7 @@ class Phase10CommandProcessor(ClientCommandProcessor):
         if hand is None:
             return
         try:
-            card = hand.hand[int(index)]
+            card = hand.hand[at_position(index, len(hand.hand))]
         except (ValueError, IndexError):
             self.output(f"Pick a position between 0 and {len(hand.hand) - 1}.")
             return
@@ -217,10 +250,7 @@ class Phase10CommandProcessor(ClientCommandProcessor):
             self.output(str(e))
             return
         self.output(f"discarded {card}")
-        if hand.state is HandState.FAILED:
-            self.ctx.settle(hand)
-        else:
-            self._after_acting()
+        self._after_move(hand)
 
     def _cmd_skip(self) -> None:
         """Play a Skip.
@@ -247,6 +277,30 @@ class Phase10CommandProcessor(ClientCommandProcessor):
         self.output(f"top of the pile: {shown}")
         self.output("Keep one with /take <i>; the rest go to the bottom.")
 
+    def _cmd_deny(self, choice: str = "") -> None:
+        """Say who misses a turn, after discarding a Skip. Usage: /deny 2
+
+        In deny mode a discarded Skip holds the turn open until you name a
+        seat. Without this command nothing in this client could name one, so
+        the hand refused every draw and discard and could not be finished.
+        """
+        hand = self._require_hand()
+        if hand is None:
+            return
+        if not hand.deny_pending:
+            self.output("No Skip to aim. Discard a Skip first.")
+            return
+        try:
+            number = int(choice)
+            if number < 1:
+                raise IndexError
+            target = hand.deny_seat(number - 1)
+        except (ValueError, IndexError):
+            self.output(f"Pick a seat from 1 to {len(hand.pending_deny)}.")
+            return
+        self.output(f"{target.name} will miss a turn.")
+        self._after_move(hand)
+
     def _cmd_take(self, index: str) -> None:
         """Keep one of the cards a Skip revealed. Usage: /take 1"""
         hand = self.ctx.session.hand
@@ -259,10 +313,7 @@ class Phase10CommandProcessor(ClientCommandProcessor):
             self.output(str(e) if isinstance(e, IndexError) else "Give a number.")
             return
         self.output(f"kept {card}")
-        if hand.state is HandState.FAILED:
-            self.ctx.settle(hand)
-        else:
-            self._after_acting()
+        self._after_move(hand)
 
     def _cmd_hit(self, target: str = "") -> None:
         """Play a card onto a group on the table. Usage: /hit 2
@@ -293,8 +344,7 @@ class Phase10CommandProcessor(ClientCommandProcessor):
             return
 
         try:
-            index = int(target)
-            meld = targets[index - 1]
+            meld = targets[at_position(target, len(targets), first=1)]
         except (ValueError, IndexError):
             self.output(f"Pick a group from 1 to {len(targets)}.")
             return
@@ -425,6 +475,9 @@ class Phase10CommandProcessor(ClientCommandProcessor):
             self.output(refusal)
             return
         session.use_mulligan()
+        # Saved now, not at the next settle: a reconnect before then would
+        # restore the Mulligan as unspent.
+        self.ctx.save_pending = True
         self.output(f"Mulligan spent -- fresh hand. {session.mulligans_left} left.")
         self._cmd_hand()
 
@@ -442,7 +495,7 @@ class Phase10CommandProcessor(ClientCommandProcessor):
         picked = None
         if choice:
             try:
-                picked = options[int(choice) - 1]
+                picked = options[at_position(choice, len(options), first=1)]
             except (ValueError, IndexError):
                 self.output(f"Pick 1 to {len(options)}.")
                 return
@@ -464,7 +517,10 @@ class Phase10CommandProcessor(ClientCommandProcessor):
             return
         for i, group in enumerate(layout, 1):
             self.output(render_group(i, group))
-        self.ctx.settle(hand)
+        # Laying down only ends the round when it empties your hand. Settling
+        # an unfinished one tallied every seat's hand mid-round, moved the
+        # seats up a phase, and then raised "round is still in progress".
+        self._after_move(hand)
 
     def _cmd_auto(self) -> None:
         """Play the current hand out with the built-in greedy player."""
@@ -494,7 +550,7 @@ class Phase10CommandProcessor(ClientCommandProcessor):
             self.output("Usage: /grind <phase> [rounds]")
             return
         if number not in PHASES:
-            self.output("Give a phase number from 1 to 10.")
+            self.output(f"Give a phase number from 1 to {PHASE_COUNT}.")
             return
         rounds = max(1, min(rounds, 50))
 
@@ -503,7 +559,7 @@ class Phase10CommandProcessor(ClientCommandProcessor):
             self.output("Finish the current round first.")
             return
 
-        won = 0
+        won = played = 0
         for _ in range(rounds):
             refusal = session.can_play(number)
             if refusal:
@@ -512,10 +568,13 @@ class Phase10CommandProcessor(ClientCommandProcessor):
             hand = session.start_hand(number)
             play_out(hand)
             self.ctx.settle(hand, quiet=True)
+            played += 1
             if session.last_result and session.last_result.cleared:
                 won += 1
 
-        self.output(f"Played {min(rounds, session.game.round_number - 1)} round(s), won {won}.")
+        # Counted, not read off the round number: that includes every round
+        # played before this grind, so a grind stopped early overstated itself.
+        self.output(f"Played {played} round(s), won {won}.")
         self._cmd_score()
 
     def _cmd_score(self) -> None:
@@ -561,9 +620,34 @@ class Phase10Context(CommonContext):
         self.rivals: dict[int, tuple[str, dict | None]] = {}
 
     @property
+    def logged_in(self) -> bool:
+        """Whether the room will act on what this client sends.
+
+        An open socket is not enough: after a reconnect it is open before the
+        room has said Connected, and the server silently drops LocationChecks,
+        Get and Set from a client that has not logged in. Sending queued checks
+        into that gap lost them for good, and a queued death raised on the
+        empty slot and killed this loop.
+        """
+        return bool(self.server and not self.server.socket.closed
+                    and self.slot is not None)
+
+    @property
     def save_key(self) -> str:
         """Data Storage key for this slot's scorecard."""
         return f"phase10_game_{self.team}_{self.slot}"
+
+    def reset_server_state(self) -> None:
+        """Forget the last room, including that its goal was reached.
+
+        CommonClient sends CLIENT_GOAL on every Connected while
+        `finished_game` is set, and never clears it -- so after a goal, a
+        /connect to another slot reported that slot complete on arrival. A
+        reconnect to the same slot loses nothing: the loop re-sends the goal
+        once the restored scorecard says it is met.
+        """
+        super().reset_server_state()
+        self.finished_game = False
 
     async def server_auth(self, password_requested: bool = False) -> None:
         if password_requested and not self.password:
@@ -579,7 +663,10 @@ class Phase10Context(CommonContext):
             self.goal_sent = False
             self.restore_state = "needed"
             self.save_pending = False
-            self.tags_pending = self.session.death_link
+            # Always, not only when this slot has DeathLink on: the tag
+            # outlives the connection, so a slot without it has to take it
+            # off again or it is sent the last slot's deaths.
+            self.tags_pending = True
             self.sync_items()
             self.scout_store()
             self.watch_rivals()
@@ -689,6 +776,11 @@ class Phase10Context(CommonContext):
 
     def on_deathlink(self, data: dict[str, Any]) -> None:
         super().on_deathlink(data)
+        # The browser has the same guard. The tag is what asks for deaths,
+        # but it can lag a slot switch, and a slot with DeathLink off must
+        # never lose a hand to one.
+        if not self.session.death_link:
+            return
         hand = self.session.kill_hand()
         if hand is None:
             logger.info("DeathLink: no hand in progress, so nothing to lose.")
@@ -751,7 +843,7 @@ class Phase10Context(CommonContext):
 
     async def phase10_loop(self) -> None:
         while not self.exit_event.is_set():
-            connected = self.server and not self.server.socket.closed
+            connected = self.logged_in
 
             if connected and self.tags_pending:
                 self.tags_pending = False
@@ -787,10 +879,10 @@ class Phase10Context(CommonContext):
                     ],
                 }])
 
-            if self.pending_locations and self.server and not self.server.socket.closed:
+            if connected and self.pending_locations:
                 queued, self.pending_locations = self.pending_locations, []
                 await self.check_locations(queued)
-            if self.session.goal_met and not self.goal_sent and self.server:
+            if connected and self.session.goal_met and not self.goal_sent:
                 await self.send_msgs(
                     [{"cmd": "StatusUpdate", "status": ClientStatus.CLIENT_GOAL}]
                 )

@@ -633,6 +633,8 @@ class Phase10Session:
             return "Finish the dig first."
         if hand.skips_played:
             return "A Mulligan only works before you play a Skip."
+        if hand.bought_cards:
+            return "A Mulligan only works before you buy a card."
         return None
 
     def use_mulligan(self) -> PhaseHand:
@@ -789,9 +791,12 @@ class Phase10Session:
         used = payload.get("mulligans_used")
         self.mulligans_used = used if isinstance(used, int) and used >= 0 else 0
 
+        # One past the last phase is how a race records a seat that finished
+        # (advance_opponents), so it has to load: refusing it reseated every
+        # seat on phase 1 and reopened a run somebody had already won.
         phases = payload.get("opponent_phases")
         if isinstance(phases, list) and all(
-            isinstance(v, int) and 1 <= v <= PHASE_COUNT for v in phases
+            isinstance(v, int) and 1 <= v <= PHASE_COUNT + 1 for v in phases
         ):
             self._opponent_phases = list(phases)
 

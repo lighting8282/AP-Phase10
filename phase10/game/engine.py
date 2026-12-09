@@ -347,6 +347,11 @@ class PhaseHand:
             raise RuntimeError("finish the dig first")
         if self.skips_played:
             raise RuntimeError("a Mulligan only works before you play a Skip")
+        # The deal replaces the hand outright, so a card bought into it would
+        # go with it -- points spent, card gone, and bought_cards left counting
+        # a card the hand no longer holds.
+        if self.bought_cards:
+            raise RuntimeError("a Mulligan only works before you buy a card")
         self._deal()
         self._emit("redeal", hand=len(self.hand))
 
@@ -458,6 +463,10 @@ class PhaseHand:
             raise RuntimeError("already drew this turn; discard first")
         if self.deny_pending:
             raise RuntimeError("say who misses their turn first")
+        # A dig is the turn's draw: keeping a dug card ends the turn. Drawing
+        # on top of it kept a card for free and grew the hand by one.
+        if self.dig_pending:
+            raise RuntimeError("keep one of the dug cards first")
         if from_discard:
             if not self.config.allow_discard_draw or not self.discard:
                 raise RuntimeError("cannot draw from discard")

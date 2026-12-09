@@ -31,7 +31,21 @@ import tempfile
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-GAME = "AP_10"
+def _game_name() -> str:
+    """GAME_NAME, read from phase10/data.py by path.
+
+    CLAUDE.md: it lives once, there. Loaded by path rather than imported so
+    nothing else in the package runs (see check_js_tables.py).
+    """
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "p10data", Path(__file__).resolve().parent.parent / "phase10" / "data.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.GAME_NAME
+
+
+GAME = _game_name()
 NO_ARCHIPELAGO = 2
 
 
@@ -93,12 +107,12 @@ def main() -> int:
     if problems:
         out.unlink()
         print(f"! the template Archipelago rendered is not this build's. It "
-              f"loaded AP_10 from:\n    {loaded_from()}\n  "
+              f"loaded {GAME} from:\n    {loaded_from()}\n  "
               + "\n  ".join(problems)
               + "\n  Remove or replace that copy so Archipelago loads this "
                 "repository's world, then run this again.", file=sys.stderr)
         return 1
-    print(f"{out}  {len(text.splitlines())} lines, AP_10 {built_version()}, "
+    print(f"{out}  {len(text.splitlines())} lines, {GAME} {built_version()}, "
           f"Archipelago {minimum_ap_version()}+")
     return 0
 

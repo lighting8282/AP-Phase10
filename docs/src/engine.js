@@ -21,10 +21,10 @@ import {
   isWild,
   numberCard,
   COLORS,
-} from "./cards.js?v=227172fb";
+} from "./cards.js?v=38ba3f0f";
 import {
   GROUP, PHASES, phaseCardCount, solveLayOptions, solveMelds, solvePhase,
-} from "./phases.js?v=227172fb";
+} from "./phases.js?v=38ba3f0f";
 
 /** How deep into the stock a played Skip lets you look. */
 export const SKIP_DIG_DEPTH = 3;
@@ -401,6 +401,10 @@ export class PhaseHand {
     }
     if (this.digPending) throw new Error("finish the dig first");
     if (this.skipsPlayed) throw new Error("a Mulligan only works before you play a Skip");
+    // The deal replaces the hand outright, so a card bought into it would go
+    // with it -- points spent, card gone, and boughtCards left counting a card
+    // the hand no longer holds.
+    if (this.boughtCards) throw new Error("a Mulligan only works before you buy a card");
     // A Mulligan redeals the whole table, so any turn still owed is owed by a
     // seat that no longer holds the hand it was owed on.
     this.pendingSeats = [];
@@ -518,6 +522,9 @@ export class PhaseHand {
     if (this.state !== HAND_STATE.IN_PROGRESS) throw new Error(`hand is ${this.state}`);
     if (this.drewThisTurn) throw new Error("already drew this turn; discard first");
     if (this.denyPending) throw new Error("say who misses their turn first");
+    // A dig is the turn's draw: keeping a dug card ends the turn. Drawing on
+    // top of it kept a card for free and grew the hand by one.
+    if (this.digPending) throw new Error("keep one of the dug cards first");
 
     let card;
     if (fromDiscard) {
