@@ -109,7 +109,9 @@ STORE_SLACK = 2
 #:
 #:   ladder       prices ascend and each slot opens in turn, the first at 1 point
 #:   always_open  every slot can be bought from the start, priced by what it
-#:                holds: trap or filler 1, useful 2, progression 3
+#:                holds: trap or filler 1, useful 2, progression 3. Switched off
+#:                for new seeds, because buying in the wrong order could strand
+#:                the player; the clients still play a seed made with it.
 #:   all_at_once  1.5.0 only, and kept so its seeds still play: every slot costs
 #:                1 and all open together at the store's total. The option now
 #:                maps that word to always_open, so no new seed is generated
@@ -118,8 +120,9 @@ STORE_LADDER = "ladder"
 STORE_ALWAYS_OPEN = "always_open"
 STORE_ALL_AT_ONCE = "all_at_once"
 STORE_GATINGS = (STORE_LADDER, STORE_ALWAYS_OPEN, STORE_ALL_AT_ONCE)
-#: The shapes a new seed can be generated with.
-STORE_GENERATED_GATINGS = (STORE_LADDER, STORE_ALWAYS_OPEN)
+#: The shapes a new seed can be generated with. A YAML asking for always_open
+#: gets a ladder; see Phase10World.close_always_open.
+STORE_GENERATED_GATINGS = (STORE_LADDER,)
 
 #: What an always-open slot costs, by the classification of the item in it.
 #: Highest flag wins: a progression item that is also useful is progression.
@@ -166,15 +169,13 @@ def store_gate(slot: int, slots: int = MAX_STORE_SLOTS,
     this slot's own price. All at once, every slot shares one gate, so it has
     to cover the whole store.
 
-    Always open is the exception, and knowingly: three points, enough to buy
-    any one slot. A slot's price depends on what fill puts in it, and the rule
-    is written before fill, so an exact rule would have to wait for every
-    slot's worst case -- and that version failed to generate in 2 of 150 seeds
-    at six slots and 90 of 150 at eight. This is the rule Archipelago shops
-    use. It does not model spending; what keeps it safe is that the pool
-    carries the whole worst case and more, and a player buying in random order
-    never got stuck in 750 simulated playthroughs (DEVELOPMENT.md).
-    `slots` only matters for the shared gate.
+    Always open broke it: three points, enough to buy any one slot, for every
+    slot at once, while the client sold them in any order. A player who bought
+    the wrong one first could be left with nothing in reach -- 143 of 180
+    always-open stores had such an order. The 750 playthroughs that were said
+    to show it safe re-swept at the end and so could not fail. No new seed is
+    generated with it; the rule stays for the tracker, which rebuilds a seed
+    made with it as it was made. `slots` only matters for the shared gate.
     """
     if gating == STORE_ALWAYS_OPEN:
         return PRICE_PROGRESSION

@@ -137,7 +137,8 @@ class Phase10Session:
     #: easy, mid, or hard. mid is default
     opponent_skill: str = "mid"
     store_slots: int = 0
-    #: "ladder" or "all_at_once". A seed from before the option sends
+    #: "ladder", or "always_open" or "all_at_once" from a seed made when those
+    #: generated. A seed from before the option sends
     #: nothing and reads as the ladder, which is what it was generated as --
     #: reading it any other way would gate slots the server does not.
     store_gating: str = STORE_LADDER
@@ -533,10 +534,12 @@ class Phase10Session:
     def store_gate(self, slot: int) -> int:
         """Points received before `slot` may be bought, for this seed's shape.
 
-        Always open, none. The logic waits for the whole store's worst case
-        before it counts a slot reachable, but buying sooner is out of logic,
-        not out of bounds, and a slot bought costs exactly what it releases
-        from the reserve -- so it can never strand another.
+        Always open, none, which is the shape's flaw and why no new seed is
+        generated with it. Its logic counts every slot reachable at three
+        points, so buying the wrong slot first can leave the one the seed
+        needed unaffordable with nothing else in reach. A seed already made
+        with it is played as it was made: gating it now would refuse slots its
+        logic counted on and strand a different set of orders instead.
         """
         if self.store_gating == STORE_ALWAYS_OPEN:
             return 0

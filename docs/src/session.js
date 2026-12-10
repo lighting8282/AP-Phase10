@@ -21,11 +21,11 @@ import {
   STORE_ALL_AT_ONCE, STORE_ALWAYS_OPEN, STORE_GATINGS, STORE_LADDER, PRICE_PROGRESSION,
   DEFAULT_SCORE_THRESHOLD, MAX_SCORE_THRESHOLD, MIN_SCORE_THRESHOLD,
   OPPONENT_PHASE_MATCH, OPPONENT_PHASE_OWN, OPPONENT_PHASES, 
-} from "./data.js?v=6df61588";
-import { SKIP, STOCK_WILDS, WILD } from "./cards.js?v=6df61588";
-import { HAND_STATE, Table, gameConfig } from "./engine.js?v=6df61588";
-import { NAMES as OPPONENT_NAMES, SKILLS, buildOpponents } from "./opponents.js?v=6df61588";
-import { Phase10Game, SAVE_VERSION, roundCleared } from "./game.js?v=6df61588";
+} from "./data.js?v=1ded166a";
+import { SKIP, STOCK_WILDS, WILD } from "./cards.js?v=1ded166a";
+import { HAND_STATE, Table, gameConfig } from "./engine.js?v=1ded166a";
+import { NAMES as OPPONENT_NAMES, SKILLS, buildOpponents } from "./opponents.js?v=1ded166a";
+import { Phase10Game, SAVE_VERSION, roundCleared } from "./game.js?v=1ded166a";
 
 
 export const LEAN_DEAL_PENALTY = 2;
@@ -380,8 +380,10 @@ export class Phase10Session {
 
   /**
    * Points received before `slot` may be bought, for this seed's shape. Always
-   * open, none: buying before the logic's gate is out of logic, not out of
-   * bounds, and a slot bought costs exactly what it releases from the reserve.
+   * open, none -- the shape's flaw, and why no new seed is generated with it:
+   * its logic counts every slot reachable at three points, so buying the wrong
+   * one first can strand the player. A seed already made with it is played as
+   * it was made. See session.py.
    */
   storeGate(slot) {
     if (this.storeGating === STORE_ALWAYS_OPEN) return 0;

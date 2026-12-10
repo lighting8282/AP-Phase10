@@ -293,21 +293,19 @@ class StoreGating(Choice):
 
     ladder:       prices ascend (1, 1, 1, 1, 2, 2, 3, 3) and the slots open one
                   at a time, the first at 1 point.
-    always_open:  every slot can be bought from the start. Its price is set by
-                  what it holds: trap or filler 1 point, useful 2, progression 3.
-                  Your own AP Point costs 1, so buying it back is never a loss.
-
-    `always_open` needs more points in the pool, which leaves less room for the
-    store in a tight seed: with `checks_per_phase: 1` it does not fit at all.
-    Points the slots end up not costing become spending money for the one-use
-    cards.
+    always_open:  switched off for now, and you get a ladder. It sold every slot
+                  from the start, priced by what it held, and buying them in the
+                  wrong order could leave you with nothing you could reach. It
+                  comes back once it can be fixed without seeds failing to
+                  generate.
     """
     display_name = "Store Gating"
     option_ladder = 0
     option_always_open = 1
     # 1.5.0's name for this option value, which opened every slot together
     # once the whole store was affordable. Not what was wanted; a YAML that
-    # still says it gets the store it was asking for.
+    # still says it gets the store it was asking for -- for now, a ladder, as
+    # always_open does (Phase10World.close_always_open).
     alias_all_at_once = option_always_open
     default = option_ladder
 

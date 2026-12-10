@@ -280,8 +280,8 @@ explanation; these are the ones that change the shape of a run most.
 | `hands_won_logic` | `new_phases` | `new_phases`: nothing you need waits on replaying rounds you've already won. `replays`: anything can sit on a Hands Won check |
 | `phases_to_win` | 20 | How many phases `all_phases` asks for; `random-range-10-20` for a random length |
 | `skip_mode` | `dig` | What a Skip does: `dig` looks at three cards, `deny` costs somebody a turn |
-| `store_slots` | 6 | Checks you can buy outright with AP Points; 0 for none. A `ladder` store is at most 6 under `new_phases` |
-| `store_gating` | `ladder` | `ladder` opens slots one at a time; `always_open` sells every slot from the start, priced by what it holds |
+| `store_slots` | 6 | Checks you can buy outright with AP Points; 0 for none. At most 6 under `new_phases` |
+| `store_gating` | `ladder` | `ladder` opens slots one at a time. `always_open` is switched off for now and gives you a ladder |
 | `store_buff_points` | 8 | Spending money for the store's one-use cards; 0 for none |
 | `starting_phases` | 2 | How many phases you open with; at least 2 under `new_phases` |
 | `opponents` | 3 | Computer players at the table; 0 for the pure solo game |
@@ -303,21 +303,19 @@ explanation; these are the ones that change the shape of a run most.
 Skip Card. The deck starts with no wilds at all and a small draw budget; items
 build both back up.
 
-**AP Point** buys a check outright in the store, in one of two shapes set by
-`store_gating`:
+**AP Point** buys a check outright in the store. Prices climb 1, 1, 1, 1, 2,
+2, 3, 3 and the slots open one at a time: your first point opens slot 1, your
+second slot 2, and so on. You get a store check from your very first point.
 
-- **`ladder`** (the default) — prices climb 1, 1, 1, 1, 2, 2, 3, 3 and the
-  slots open one at a time: your first point opens slot 1, your second slot 2,
-  and so on. A store check from your very first point, but the order is set.
-- **`always_open`** — every slot can be bought from the start, with no
-  points to save up first. A slot's price is set by what it holds: trap or
-  filler **1**, useful **2**, progression **3** — except your own AP Point,
-  which costs 1, so buying it back is never a loss. Whatever the slots don't
-  end up costing is spending money for the one-use cards. It needs more room
-  in the item pool, so with `checks_per_phase: 1` there is no store at all.
+Spending can't strand you. Once a slot is open you can always afford it,
+whatever you bought before, and buying it never puts anything else out of
+reach.
 
-Either way, spending can't strand you: once a slot is open you can always
-afford it, whatever you bought before.
+`store_gating: always_open` is **switched off for now**, and a YAML that asks
+for it gets the ladder above. It sold every slot from the start, priced by
+what it held, and buying the wrong slot first could leave you with nothing you
+could reach. A seed already generated with it still plays the way it was made,
+so there the order you buy in still matters.
 
 Connected to a room, each slot **says what it is holding** — the item's own
 name, and whose it is when it is not yours. That is a scout, not a hint: it
