@@ -6,7 +6,16 @@ lives next to the others. Change any one and the store either stops fitting or
 quietly stops costing anything. This runs the real fill over every combination
 and reports what came out, so the drift shows up here rather than in a seed.
 
+Then it plays every order the client will sell the store in, and fails on any
+that leaves a location unchecked or the goal unmet (phase10/test/store_orders.py).
+The access rules reason about points received, not spent, so this is the only
+part that can see a store a player could buy themselves into a corner with.
+It used to play five random buyers and end each with `can_beat_game`, which
+re-sweeps and counts unbought slots as reachable: it could not fail, and it
+passed an always_open store that stranded the player after one purchase.
+
     python tools/check_store_balance.py
+    python tools/check_store_balance.py --seeds 150 --checks 2 --slots 6
 
 Needs an Archipelago source checkout (AP_ROOT, default C:/Users/turtl/Archipelago)
 with this world available to it.
@@ -17,7 +26,6 @@ from __future__ import annotations
 import argparse
 import collections
 import os
-import random
 import sys
 
 AP = os.environ.get("AP_ROOT", "C:/Users/turtl/Archipelago")
@@ -28,14 +36,14 @@ import ModuleUpdate  # noqa: E402
 
 ModuleUpdate.update_ran = True
 
-from BaseClasses import CollectionState  # noqa: E402
-from Fill import distribute_items_restrictive  # noqa: E402
+from Fill import FillError, distribute_items_restrictive  # noqa: E402
 from test.general import setup_multiworld  # noqa: E402
 
 from worlds.phase10 import Phase10World  # noqa: E402
+from worlds.phase10.test.store_orders import stranding_order  # noqa: E402
 from worlds.phase10.data import (  # noqa: E402
     AP_POINT, DEFAULT_BUFF_POINTS, FILLERS, MAX_STORE_SLOTS, STORE_GENERATED_GATINGS, TRAPS,
-    STORE_ALWAYS_OPEN, store_location_name, store_points, store_prices,
+    store_location_name, store_points, store_prices,
 )
 
 CHECKS = (1, 2, 3, 4)
@@ -73,90 +81,66 @@ def run(checks_per_phase: int, slots: int, gating: str,
         if not floor <= facts["points"] <= ceiling:
             return f"points {facts['points']} outside {floor}..{ceiling}", facts
 
-    distribute_items_restrictive(multiworld)
+    try:
+        distribute_items_restrictive(multiworld)
+    except FillError as error:
+        return f"FILL FAILED ({str(error).splitlines()[0][:60]})", facts
     if not multiworld.can_beat_game():
         return "UNBEATABLE", facts
     state = multiworld.get_all_state(False)
     unreachable = [l.name for l in locations if not l.can_reach(state)]
     if unreachable:
         return f"UNREACHABLE {unreachable[0]}", facts
-    if gating == STORE_ALWAYS_OPEN and facts["slots"]:
-        for player in range(CARELESS_PLAYERS):
-            if not careless_playthrough(multiworld, random.Random(seed * 100 + player)):
-                return f"SOFTLOCK (careless player {player})", facts
+    if facts["slots"]:
+        stranded = stranding_order(multiworld)
+        if stranded is not None:
+            order, missed = stranded
+            return (f"STRANDED buying slots {order or '(none)'}: "
+                    f"{missed} location(s) never reached"), facts
     return "ok", facts
-
-
-#: How many random-order buyers play each always-open seed.
-CARELESS_PLAYERS = 5
-
-
-def careless_playthrough(multiworld, rng) -> bool:
-    """Play the seed the way an always-open store allows: take every check you
-    can reach, and when stuck, buy any slot you can afford, chosen at random.
-
-    The always-open rule counts a slot reachable at three points, enough for
-    any one slot, and Archipelago's own beatability check does not model
-    spending. So this is what proves the store cannot strand a player who buys
-    in the wrong order -- the one way that rule could go wrong.
-    """
-    world = multiworld.worlds[1]
-    slots = int(world.options.store_slots)
-    prices = world.fill_slot_data()["store_prices"]
-    store = {multiworld.get_location(store_location_name(s), 1): prices[s - 1]
-             for s in range(1, slots + 1)}
-    others = [l for l in multiworld.get_locations() if l.item and l not in store]
-    state, done, received, spent = CollectionState(multiworld), set(), 0, 0
-    while True:
-        moved = False
-        for location in others:
-            if location not in done and location.can_reach(state):
-                done.add(location)
-                state.collect(location.item, True, location)
-                received += location.item.name == AP_POINT and location.item.player == 1
-                moved = True
-        if moved:
-            continue
-        affordable = [l for l in store if l not in done and store[l] <= received - spent]
-        if not affordable:
-            return multiworld.can_beat_game(state)
-        location = rng.choice(affordable)
-        spent += store[location]
-        done.add(location)
-        state.collect(location.item, True, location)
-        received += location.item.name == AP_POINT and location.item.player == 1
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seeds", type=int, default=1,
-                        help="seeds per combination; 150 is what always_open "
+                        help="seeds per combination; 150 is what the store "
                              "was measured at")
-    seeds = range(1, parser.parse_args().seeds + 1)
+    parser.add_argument("--gating", choices=STORE_GENERATED_GATINGS, action="append",
+                        help="only this store shape (repeatable)")
+    parser.add_argument("--checks", type=int, action="append",
+                        help="only this checks_per_phase (repeatable)")
+    parser.add_argument("--slots", type=int, action="append",
+                        help="only this store_slots (repeatable)")
+    args = parser.parse_args()
+    seeds = range(1, args.seeds + 1)
     failures = []
     print(f"{'gating':>11} {'checks':>6} {'asked':>5} {'slots':>5} {'points':>6} "
           f"{'filler':>6} {'locations':>9}  result")
-    for gating in STORE_GENERATED_GATINGS:
-        for checks in CHECKS:
-            for slots in SLOTS:
+    for gating in args.gating or STORE_GENERATED_GATINGS:
+        for checks in args.checks or CHECKS:
+            for slots in args.slots or SLOTS:
+                failed = []
                 for seed in seeds:
                     verdict, facts = run(checks, slots, gating, seed=seed)
                     if verdict != "ok":
-                        failures.append(f"{gating} checks={checks} slots={slots} "
-                                        f"seed={seed}: {verdict}")
-                        break
+                        failed.append(f"{gating} checks={checks} slots={slots} "
+                                      f"seed={seed}: {verdict}")
+                failures += failed
+                result = (f"{len(failed)} of {len(seeds)} failed" if failed
+                          else "ok")
                 print(f"{gating:>11} {checks:>6} {slots:>5} {facts['slots']:>5} "
                       f"{facts['points']:>6} {facts['filler']:>6} "
-                      f"{facts['locations']:>9}  {verdict}")
+                      f"{facts['locations']:>9}  {result}", flush=True)
 
     print()
     if failures:
         for line in failures:
             print(f"FAIL  {line}")
         return 1
-    print(f"every store size, in both shapes, over {len(seeds)} seed(s): fills, is "
-          f"beatable, leaves nothing unreachable, and an always-open store "
-          f"strands none of {CARELESS_PLAYERS} random-order buyers")
+    print(f"every store size, in every shape a seed is generated with, over "
+          f"{len(seeds)} seed(s): fills, is "
+          f"beatable, leaves nothing unreachable, and no order the client "
+          f"will sell the slots in strands the player")
     return 0
 
 
