@@ -114,8 +114,10 @@ class TestBigLadder(Phase10TestBase):
 
 
 class TestBigOpenStore(Phase10TestBase):
-    """Always open asks three points a slot, not a chain, and keeps all eight."""
+    """Always open is switched off and generates a ladder, so a YAML asking for
+    eight always-open slots is capped like any ladder."""
     options = {"store_slots": 8, "store_gating": "always_open"}
 
-    def test_keeps_eight(self) -> None:
-        self.assertEqual(int(self.world.options.store_slots), 8)
+    def test_capped_at_six(self) -> None:
+        from ..world import NEW_PHASES_LADDER_SLOTS
+        self.assertEqual(int(self.world.options.store_slots), NEW_PHASES_LADDER_SLOTS)

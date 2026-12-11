@@ -180,9 +180,10 @@ def create_all_items(world: Phase10World) -> None:
     # above their floors are not, so sizing power first would spend the
     # store's own locations on Wild Cards and leave the points homeless.
     points = world.store_points
-    # What the slots cost is progression -- for always_open its worst case,
-    # three a slot -- so fill puts every point the store's rules count somewhere
-    # reachable; that is what the store's softlock-freedom stands on. The rest
+    # What the slots cost is progression, so fill puts every point the store's
+    # rules count somewhere reachable. That and the ladder's gates -- each the
+    # sum of the cheapest prices up to it -- are what the store's
+    # softlock-freedom stands on. The rest
     # is slack and spending money, which no rule asks for, and leaving it
     # progression packs a solo seed tight enough to fail fill. The ladder kept
     # all of it progression until hands_won_logic took the free Hands Won

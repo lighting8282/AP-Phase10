@@ -1183,6 +1183,87 @@ def test_hitting_never_loses_a_card_from_the_deck():
         assert accounted() == start
 
 
+
+# -- the autoplayer -------------------------------------------------------
+# Kivy's /auto, /grind and Auto button play through autoplay.play_out, so
+# what it does with a hand is what a player who leans on it earns.
+
+def recording_draws(hand):
+    """Wrap hand.draw to note, for each draw from the discard, the card taken
+    and whether any group on the table would have taken it."""
+    taken = []
+    original = hand.draw
+
+    def draw(from_discard=False):
+        if from_discard:
+            top = hand.discard_top
+            groups = hand.melds + hand.table.all_melds()
+            taken.append((str(top), any(g.accepts(top) for g in groups)))
+        return original(from_discard=from_discard)
+
+    hand.draw = draw
+    return taken
+
+
+def test_autoplay_never_takes_back_its_own_discard_once_laid():
+    """Once the phase is down a card is only worth taking if it can be hit.
+    The autoplayer used to weigh the discard against the whole phase, which
+    means nothing once it is laid, and solo the top is always its own last
+    discard -- so it took it back every turn: thirty draws, the hand never
+    shrinking, the stock falling by only a few cards."""
+    from game.autoplay import play_out
+    for seed in range(6):
+        hand, _ = laid(seats=0, max_draws=30, seed=seed)
+        taken = recording_draws(hand)
+        play_out(hand)
+        assert all(hits for _, hits in taken), (seed, taken)
+        assert hand.state in (HandState.PHASE_LAID, HandState.WENT_OUT), hand
+
+
+def test_autoplay_sheds_a_laid_hand_instead_of_holding_it():
+    """The visible half of the loop: the same leftovers at the end as at the
+    lay-down. Thirty draws is plenty to shed two cards somewhere."""
+    from game.autoplay import play_out
+    stuck = 0
+    for seed in range(20):
+        hand, _ = laid(seats=0, max_draws=30, seed=seed)
+        before = sorted(str(c) for c in hand.hand)
+        play_out(hand)
+        stuck += sorted(str(c) for c in hand.hand) == before
+    assert stuck == 0, f"{stuck} of 20 laid hands ended holding exactly what they started with"
+
+
+def test_autoplay_plays_on_when_the_stock_runs_dry():
+    """The engine refills an empty stock from the discard; the autoplayer
+    used to give up first and fail a hand whose phase was already down."""
+    from game.autoplay import play_out
+    hand, table = laid(seats=0, max_draws=0)
+    hand.discard.extend(table.stock)
+    table.stock.clear()
+    play_out(hand)
+    assert hand.state is not HandState.FAILED, [e.kind for e in hand.events][-5:]
+
+
+def test_autoplay_finishes_a_dig_it_did_not_start():
+    """Play a Skip by hand, then press Auto: it has to keep a dug card rather
+    than try to draw past it, which the engine refuses."""
+    from game.autoplay import play_out
+    hand = fresh_hand(starting_skips=1)
+    hand.play_skip()
+    play_out(hand)
+    assert hand.state is not HandState.IN_PROGRESS
+    assert not hand.dig_pending
+
+
+def test_autoplay_finishes_a_turn_it_did_not_start():
+    """Draw by hand, then press Auto: the draw is spent, so it discards."""
+    from game.autoplay import play_out
+    hand = fresh_hand()
+    hand.draw()
+    play_out(hand)
+    assert hand.state is not HandState.IN_PROGRESS
+
+
 if __name__ == "__main__":
     fns = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_")]
     failed = 0

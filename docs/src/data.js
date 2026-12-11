@@ -97,6 +97,7 @@ export const STORE_SLACK = 2;
  * was generated as. See data.py for the invariant both shapes keep.
  */
 export const STORE_LADDER = "ladder";
+/** Switched off for new seeds; the clients still play one made with it. */
 export const STORE_ALWAYS_OPEN = "always_open";
 /** 1.5.0 only, kept so its seeds still play. See data.py. */
 export const STORE_ALL_AT_ONCE = "all_at_once";
@@ -122,8 +123,9 @@ export const storePrices = (slots, gating = STORE_LADDER) => {
 /**
  * Points received before the *logic* counts a slot reachable -- the access
  * rule, not when a client sells it. On the ladder, the cheapest `slot` prices;
- * all at once, the whole store; always open, enough for any one slot. See
- * data.py for why always open is the exception.
+ * all at once, the whole store; always open, enough for any one slot, which is
+ * why it could strand the player and no new seed is generated with it. See
+ * data.py.
  */
 export const storeGate = (slot, slots = MAX_STORE_SLOTS, gating = STORE_LADDER) => {
   if (gating === STORE_ALWAYS_OPEN) return PRICE_PROGRESSION;

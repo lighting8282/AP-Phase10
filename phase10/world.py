@@ -57,7 +57,8 @@ class Phase10World(World):
         """
         from .rules import MIN_EXTRA_DRAWS, MIN_WILD_CARDS
 
-        self.use_tracker_slot_data()
+        if not self.use_tracker_slot_data():
+            self.close_always_open()
         self.fit_hands_won_logic()
 
         base = PHASE_COUNT * int(self.options.checks_per_phase) + len(HANDS_WON_MILESTONES)
@@ -73,7 +74,7 @@ class Phase10World(World):
         """Universal Tracker's hook: hand slot data back for regeneration."""
         return slot_data
 
-    def use_tracker_slot_data(self) -> None:
+    def use_tracker_slot_data(self) -> bool:
         """Under Universal Tracker, take the seed's settings from slot data.
 
         The tracker regenerates the world to work out what is in logic, with no
@@ -81,11 +82,11 @@ class Phase10World(World):
         from slot data -- and the starting phases, which a real generation
         rolls, have to be the ones that were rolled. Slot data carries the
         values after fit_hands_won_logic and the store trim, so they are
-        already ones that fit.
+        already ones that fit. Returns whether it did.
         """
         tracked = getattr(self.multiworld, "re_gen_passthrough", {}).get(self.game)
         if not tracked:
-            return
+            return False
         options = self.options
         for name in ("goal", "phases_to_win", "checks_per_phase", "store_slots"):
             if name in tracked:
@@ -101,6 +102,31 @@ class Phase10World(World):
         if "starting_phase_list" in tracked:
             self.tracked_starting_phases = [int(p) for p in tracked["starting_phase_list"]]
             options.starting_phases.value = len(self.tracked_starting_phases)
+        return True
+
+    def close_always_open(self) -> None:
+        """Generate a ladder store for a YAML that asks for always_open.
+
+        Always open counted every slot reachable at three points, enough for
+        any one slot, and the client sold them in any order -- so a player who
+        bought the wrong slot first could be left with nothing in reach. The
+        store checker used to re-sweep at the end of each playthrough, which
+        counts unbought slots as reachable, so it could never see that. Fixed,
+        it found a stranding purchase order in 143 of 180 always-open stores
+        and in none of 240 ladders.
+
+        The sound repair, slot k opening at 3k points, failed to fill 5 of 180
+        seeds at four slots and 14 of 180 at six. So the shape is off until it
+        is redesigned, rather than shipped broken either way (DEVELOPMENT.md).
+        A seed already generated with it still plays as it was made, and the
+        tracker still rebuilds one: use_tracker_slot_data reads its shape.
+        """
+        if int(self.options.store_gating) != phase10_options.StoreGating.option_always_open:
+            return
+        logging.warning(f"{self.player_name}: store_gating always_open is switched "
+                        f"off for now, because buying its slots in the wrong order "
+                        f"could leave nothing in reach; using ladder.")
+        self.options.store_gating.value = phase10_options.StoreGating.option_ladder
 
     def fit_hands_won_logic(self) -> None:
         """Adjust what new_phases cannot fill, rather than fail to generate.
@@ -133,8 +159,8 @@ class Phase10World(World):
 
         # The ladder's last slots end one long chain -- eleven points, then
         # fourteen -- and fill strands itself in it: 4 of 1,000 seeds at eight
-        # slots, 1 of 800 at seven, none of 3,000 at six. The always-open store
-        # asks three points a slot rather than a chain, and fills at eight.
+        # slots, 1 of 800 at seven, none of 3,000 at six. Only the tracker
+        # rebuilding an old always-open seed reaches here with another shape.
         if (self.store_gating == STORE_LADDER
                 and int(options.store_slots) > NEW_PHASES_LADDER_SLOTS):
             self.warn(f"fits a ladder store of at most {NEW_PHASES_LADDER_SLOTS} "

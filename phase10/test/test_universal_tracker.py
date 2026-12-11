@@ -87,3 +87,22 @@ class TestAdjustedOptions(TrackerCase):
 
     def test_regenerates_the_same_world(self) -> None:
         self.check_matches()
+
+
+class TestAnOldAlwaysOpenSeed(TrackerCase):
+    """A seed generated while always_open still generated is rebuilt as it was
+    made. Switching the shape off is for new seeds; the tracker has to show an
+    old one's logic, which counted every slot at three points."""
+    options = {"checks_per_phase": 2, "store_slots": 4}
+
+    def test_keeps_its_shape(self) -> None:
+        from ..data import STORE_ALWAYS_OPEN
+        slot_data = dict(self.world.fill_slot_data(), store_gating=STORE_ALWAYS_OPEN)
+        tracked = regenerate(slot_data, seed=self.multiworld.seed + 1)
+        self.assertEqual(tracked.worlds[1].store_gating, STORE_ALWAYS_OPEN)
+        from ..data import AP_POINT
+        slot = tracked.get_location("Store Slot 4", 1)
+        state = CollectionState(tracked)
+        for held in range(1, 4):
+            state.collect(tracked.worlds[1].create_item(AP_POINT), True)
+            self.assertEqual(slot.access_rule(state), held == 3, held)

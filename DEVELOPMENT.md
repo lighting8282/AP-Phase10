@@ -43,7 +43,7 @@ while to find and would be easy to reintroduce.
 - [Fillers](#fillers)
 - [The store](#the-store)
   - [The gate is not the price](#the-gate-is-not-the-price)
-  - [Always open](#always-open)
+  - [Always open, and why it is switched off](#always-open-and-why-it-is-switched-off)
   - [Sizing it, measured](#sizing-it-measured)
   - [The slots say what they hold](#the-slots-say-what-they-hold)
   - [The rebuyable half](#the-rebuyable-half)
@@ -193,7 +193,7 @@ measured over solo seeds, which are the tightest a seed gets:
 | Only the store's cost is progression, for the ladder too | The ladder's slack and spending points were progression for no rule's sake |
 | Two easy phase unlocks placed early (`local_early_items`) | The opening is two checks per starting phase and each easy phase adds two: a chain. 1 of 300 default seeds failed without; three early made the big store worse |
 | `starting_phases` below 2 is raised to 2 | One starting phase opens with two checks: 8 of 300 failed |
-| A ladder store above 6 slots is cut to 6 | Its last slots end an 11- then 14-point chain: 4 of 1,000 failed at 8, 1 of 800 at 7, none of 3,000 at 6. `always_open` asks 3 a slot and keeps 8 |
+| A ladder store above 6 slots is cut to 6 | Its last slots end an 11- then 14-point chain: 4 of 1,000 failed at 8, 1 of 800 at 7, none of 3,000 at 6. A YAML asking for `always_open` gets a ladder, so this cap applies to it too |
 | `checks_per_phase: 1` falls back to `replays` | All but three locations already hold a required item there; it failed every seed |
 
 Each adjustment logs a warning naming the option it changed. With them, 0 of
@@ -598,18 +598,17 @@ At 4 wilds and 9 draws, with three opponents:
 
 | phase | Cleared | Went Out | No Wilds | Under Par |
 |---|---|---|---|---|
-| 1 | 68% | 7% | 29% | 56% |
-| 6 | 35% | 24% | 7% | 20% |
-| 11 | 96% | 7% | 58% | 94% |
-| 20 | 32% | 23% | 6% | 18% |
+| 1 | 86% | 49% | 40% | 54% |
+| 6 | 46% | 30% | 11% | 21% |
+| 11 | 92% | 62% | 57% | 91% |
+| 20 | 54% | 44% | 15% | 22% |
 
-> **Measured against the old seats, and not re-run.** These three opponents
-> were the ones that skipped their draw once down, so they ended the round
-> about twice as early as they now do. Every number here is therefore a floor:
-> the player has roughly twice as many turns today, so the real rates are
-> higher, and Went Out -- which needs the most turns -- is the one most
-> understated. The tier *order* was chosen partly from this column, so it is
-> worth re-deriving before anything is tuned on it.
+Re-run against today's mid seats, 600 hands a phase, after the autoplayer
+fix described under [the tier order](#the-tier-order-is-a-tuning-decision).
+The first version of this table was a floor twice over. Its seats skipped
+their draw once down, so rounds ended about twice as early. And the autoplayer
+took back its own discard after laying down. Went Out, which needs the most
+turns, was the most understated: 7% on phases 1 and 11, now 49% and 62%.
 
 ### The tier order is a tuning decision
 
@@ -618,15 +617,40 @@ a low setting keeps. Measured per attempt across all twenty phases:
 
 | mean rate | Cleared | Under Par | No Wilds | Went Out |
 |---|---|---|---|---|
-| 3 opponents | 57% | 47% | 23% | 23% |
-| solo | 66% | 39% | 25% | 17% |
-| **phases under 2%, solo** | 0 | 0 | 1 | **8** |
+| 3 opponents | 62% | 45% | 25% | 38% |
+| solo | 62% | 40% | 23% | 20% |
+| **phases under 2%, solo** | 0 | 0 | 2 | **5** |
 
-Went Out was second. Solo it is 0% on eight of the twenty phases -- the small
-ones, which leave more cards in hand and fewer groups to hit onto, so there is
-nowhere to put them. At the default of two checks that put a fifth of a solo
-world out of reach. It is also bimodal rather than merely low: 40-79% on
+That is the autoplayer at eight draws and four wilds, 300 hands a phase, solo
+and against three mid seats on your phase. Went Out was second. Solo it is
+under 2% on five of the twenty phases (1, 7, 9, 10 and 12) -- small ones,
+which leave more cards in hand and fewer groups to hit onto, so there is
+nowhere to put them. At the default of two checks that put a quarter of a solo
+world out of reach. It is also bimodal rather than merely low: 31-74% on
 phases 15-19, where a big multi-group phase leaves almost nothing in hand.
+
+**Re-measured after an autoplayer bug, and only Went Out moved.** Once its
+phase was down, the autoplayer still took the discard top whenever that card
+brought the hand closer to the *whole phase* -- which means nothing once the
+phase is laid. Solo the top is always its own last discard, so it took the
+same card back every turn and spent the draw budget holding the same two
+cards: on phase 2, 3,516 retakes in 1,000 hands and 33 hands out, against 254
+once it takes the discard only when the card can be hit. The first version of
+this table was measured with that bug: solo Went Out 17% with eight dead
+phases, and 23% against opponents. Fixed, on the same seeds before and after:
+
+| Went Out | before | after |
+|---|---|---|
+| solo, mean | 15% | 20% |
+| solo, phases under 2% | 8 | 5 |
+| 3 opponents, mean | 28% | 38% |
+
+Solo, Cleared, Under Par and No Wilds came out identical on every phase,
+because nothing before the lay-down changed. Against opponents they move a few
+points either way, as the table is dealt differently. The order still stands
+on the solo dead phases, though against opponents Went Out now beats No Wilds.
+Its rule (three Extra Draws) only gets more conservative as Went Out gets
+easier, so the access rules were left as they are.
 
 The order is now Cleared, Under Par, No Wilds, Went Out, which also reads as a
 ladder: clear it, clear it fast, clear it clean, clear it completely. Under Par
@@ -736,46 +760,67 @@ the largest of those gates. The check stays anyway — it is what would catch a
 future ladder that stopped ascending — and both ports test the invariant
 exhaustively, over every point count against all 720 purchase orders.
 
-### Always open
+### Always open, and why it is switched off
 
-`store_gating: always_open`: every slot sellable from the first point, priced
-by what fill put in it — trap or filler 1, useful 2, progression 3. It replaced
+`store_gating: always_open` sold every slot from the first point, priced by
+what fill put in it: trap or filler 1, useful 2, progression 3. It replaced
 1.5.0's `all_at_once` (every slot 1, all opening together at the total), which
-was built from a misreading of the request; that YAML word is now an alias for
+was built from a misreading of the request; that YAML word is an alias for
 `always_open`, and the clients still understand an `all_at_once` seed.
 
-**The price is only known after fill, and the logic is written before it.**
-That one fact decides the design, and it was measured rather than argued:
+**It is switched off.** A YAML that asks for it gets a ladder and a warning in
+the generation log (`Phase10World.close_always_open`). The clients still play
+a seed generated with it the way it was made, and Universal Tracker still
+rebuilds one with its own logic.
 
-| logic rule for each slot | fails to generate, 6 / 8 slots (150 seeds) | random-order buyer stuck |
+**What was wrong.** Its logic counted every slot reachable at three points,
+enough for any one slot, and the client sold them in any order. With three
+points received, the logic counts all the slots reachable, but the player can
+buy only one. So fill could put the progression that leads to more points
+behind any slot, and a player who bought a different one first had nothing
+left in reach. The first seed found: four checks a phase, four slots, every
+check before the store worth exactly three points, and any one purchase left
+8 of 94 locations reached, for good.
+
+**Why the evidence said otherwise.** `check_store_balance.py` played five
+random-order buyers per seed and ended each with `can_beat_game(state)`. That
+call re-sweeps from the state, and the re-sweep counts every unbought slot as
+reachable. So it could not fail, and the "none of 6,750 playthroughs" this
+section used to quote was void. It now plays *every* order the client will
+sell the store in, judges each with `has_beaten_game` and fails on any location
+left unchecked (`phase10/test/store_orders.py`, shared with the world test
+`test_store_orders.py`, which fails 6 of 8 always-open seeds on the old code).
+Measured with the fixed checker over the generated grid, 20 seeds a cell:
+
+| shape | seeds with a store | seeds where some purchase order strands |
 |---|---|---|
-| the store's worst case, 3 a slot (exact) | 2 / **90** | 0 |
-| 3 points — any one slot (shipped) | **0 / 0** | **0 of 750** |
+| `always_open` | 180 | **143** |
+| `ladder` | 240 | 0 |
 
-The exact rule had to wait for every slot's worst case before counting any slot
-reachable, and in a solo seed that packs too much progression in too early.
-The shipped rule is the one Archipelago shops use. It does not model spending,
-so in principle the logic can count a slot reachable a little before the player
-can afford everything it assumes. What makes that safe in practice is the pool:
-it carries three points a slot *as progression*, so fill puts every point the
-store could cost somewhere reachable, plus the slack and the card budget as
-`useful`. `check_store_balance.py --seeds 150` replays the evidence: for every
-seed it also plays five buyers who pick affordable slots at random, and fails if
-any is stranded. Over the whole grid at 150 seeds, none was — 6,750 playthroughs.
+**Why it was not repaired instead.** The sound repair is the ladder's own
+argument with the worst-case price: slot k opens at 3k points received, and the
+client enforces the same gate. Each price is at most 3, so holding 3k points
+pays for every slot whose gate you have met. It never stranded a player, but it
+needs three progression points per slot in a chain, and under `hands_won_logic:
+new_phases` fill could not carry it. It failed to generate in 5 of 180 seeds at
+four slots, 7 of 180 at five and 14 of 180 at six (two to four checks a phase,
+60 seeds each). Pricing progression at 2 instead, so slot k opens at 2k, did
+not clear it either: 1 of 180 at four slots, 8 of 180 at six and 14 of 180 at
+eight. A shape that fails to generate in one seed in thirty does not ship, so
+it is off until a redesign passes both the fixed checker and fill.
 
-Two things tried and dropped, both measured:
+Older measurements, from when it generated and still true of how it was built:
 
-- **Marking every point progression** — the first cut — failed fill on 5–25%
-  of seeds. Only the worst case needs to be.
+- **The rule waited for one slot, not the whole store.** An exact rule, every
+  slot at the store's worst case, failed fill in 2 of 150 seeds at six slots
+  and 90 of 150 at eight. That is what pushed it to three points a slot, the
+  rule Archipelago shops use, and that rule is what stranded players.
+- **Marking every point progression**, the first cut, failed fill on 5–25% of
+  seeds. Only the worst case needs to be.
 - **Keeping your own AP Points out of the store** (an item rule, the usual
   shop fix) brought failures back: 15 of 150 at the default size. Instead your
-  own point is priced at 1, so a slot holding it is change rather than a loss
-  of two. Without either, a third to a half of slots held one.
-
-At the default six slots and two checks a phase, the store costs 8–18
-(averaging 12.4) and the pool carries 27, so about 15 are left for one-use
-cards. At `checks_per_phase: 1` there is no room for three points a slot and
-the store is dropped; the option says so.
+  own point was priced at 1, so a slot holding it was change rather than a
+  loss of two.
 
 ### Sizing it, measured
 
@@ -788,8 +833,10 @@ Six slots paid for with ten points costs **two** filler items, not ten. The
 binding constraint is `checks_per_phase`, not the store size: at one check a
 phase there are two filler items in the whole seed, and the store trims itself
 to what fits — slack first, then slots, landing on five slots there. Generated
-across every combination of `checks_per_phase` 1–4 and 0/4/6/8 slots: all fill,
-all beatable, every location reachable.
+across every combination of `checks_per_phase` 1–4 and 0/4/6/8 slots, 150 seeds
+each (`check_store_balance.py --seeds 150`): all 2,400 fill, all are beatable,
+every location is reachable, and in none of the 1,800 with a store does any
+order the client will sell the slots in strand the player.
 
 The trap found while prototyping: the points have to be reserved *before* the
 power items are sized. Otherwise the store's own new locations are swallowed by
