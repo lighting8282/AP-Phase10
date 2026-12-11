@@ -598,18 +598,17 @@ At 4 wilds and 9 draws, with three opponents:
 
 | phase | Cleared | Went Out | No Wilds | Under Par |
 |---|---|---|---|---|
-| 1 | 68% | 7% | 29% | 56% |
-| 6 | 35% | 24% | 7% | 20% |
-| 11 | 96% | 7% | 58% | 94% |
-| 20 | 32% | 23% | 6% | 18% |
+| 1 | 86% | 49% | 40% | 54% |
+| 6 | 46% | 30% | 11% | 21% |
+| 11 | 92% | 62% | 57% | 91% |
+| 20 | 54% | 44% | 15% | 22% |
 
-> **Measured against the old seats, and not re-run.** These three opponents
-> were the ones that skipped their draw once down, so they ended the round
-> about twice as early as they now do. Every number here is therefore a floor:
-> the player has roughly twice as many turns today, so the real rates are
-> higher, and Went Out -- which needs the most turns -- is the one most
-> understated. The tier *order* was chosen partly from this column, so it is
-> worth re-deriving before anything is tuned on it.
+Re-run against today's mid seats, 600 hands a phase, after the autoplayer
+fix described under [the tier order](#the-tier-order-is-a-tuning-decision).
+The first version of this table was a floor twice over. Its seats skipped
+their draw once down, so rounds ended about twice as early. And the autoplayer
+took back its own discard after laying down. Went Out, which needs the most
+turns, was the most understated: 7% on phases 1 and 11, now 49% and 62%.
 
 ### The tier order is a tuning decision
 
@@ -618,15 +617,40 @@ a low setting keeps. Measured per attempt across all twenty phases:
 
 | mean rate | Cleared | Under Par | No Wilds | Went Out |
 |---|---|---|---|---|
-| 3 opponents | 57% | 47% | 23% | 23% |
-| solo | 66% | 39% | 25% | 17% |
-| **phases under 2%, solo** | 0 | 0 | 1 | **8** |
+| 3 opponents | 62% | 45% | 25% | 38% |
+| solo | 62% | 40% | 23% | 20% |
+| **phases under 2%, solo** | 0 | 0 | 2 | **5** |
 
-Went Out was second. Solo it is 0% on eight of the twenty phases -- the small
-ones, which leave more cards in hand and fewer groups to hit onto, so there is
-nowhere to put them. At the default of two checks that put a fifth of a solo
-world out of reach. It is also bimodal rather than merely low: 40-79% on
+That is the autoplayer at eight draws and four wilds, 300 hands a phase, solo
+and against three mid seats on your phase. Went Out was second. Solo it is
+under 2% on five of the twenty phases (1, 7, 9, 10 and 12) -- small ones,
+which leave more cards in hand and fewer groups to hit onto, so there is
+nowhere to put them. At the default of two checks that put a quarter of a solo
+world out of reach. It is also bimodal rather than merely low: 31-74% on
 phases 15-19, where a big multi-group phase leaves almost nothing in hand.
+
+**Re-measured after an autoplayer bug, and only Went Out moved.** Once its
+phase was down, the autoplayer still took the discard top whenever that card
+brought the hand closer to the *whole phase* -- which means nothing once the
+phase is laid. Solo the top is always its own last discard, so it took the
+same card back every turn and spent the draw budget holding the same two
+cards: on phase 2, 3,516 retakes in 1,000 hands and 33 hands out, against 254
+once it takes the discard only when the card can be hit. The first version of
+this table was measured with that bug: solo Went Out 17% with eight dead
+phases, and 23% against opponents. Fixed, on the same seeds before and after:
+
+| Went Out | before | after |
+|---|---|---|
+| solo, mean | 15% | 20% |
+| solo, phases under 2% | 8 | 5 |
+| 3 opponents, mean | 28% | 38% |
+
+Solo, Cleared, Under Par and No Wilds came out identical on every phase,
+because nothing before the lay-down changed. Against opponents they move a few
+points either way, as the table is dealt differently. The order still stands
+on the solo dead phases, though against opponents Went Out now beats No Wilds.
+Its rule (three Extra Draws) only gets more conservative as Went Out gets
+easier, so the access rules were left as they are.
 
 The order is now Cleared, Under Par, No Wilds, Went Out, which also reads as a
 ladder: clear it, clear it fast, clear it clean, clear it completely. Under Par
